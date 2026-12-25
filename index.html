@@ -2943,6 +2943,9 @@ function setRally(prov){const f=G.me;G.armies.forEach(a=>{if(a.own===f)a.rally=f
 // G.th=[{id,name,mode:'idle'|'front'|'plan',comp:구역id(전선 묶음 대표),plan:{name,targets:[],risk:'보통'},auto}]  a.th=전구 id
 const TH_RISK={'신중':.65,'보통':.55,'과감':.45};
 const atWarWith=(f,x)=>{const r=relOf(f,x);return!!r&&r.treaty==='war';};
+// [TRIBE] 부족(말갈·거란 등)은 선전포고 없이 늘 칠 수 있는 상대라 전역 목표로도 고를 수 있다
+const cgTribe=x=>{const F=G.facs[x];return!!F&&F.alive&&F.kind==='tribe';};
+const atkProv=(f,p)=>enemyProv(f,p)||p.pass&&p.own!==f&&cgTribe(p.own); // 공격 목표로 삼을 수 있는 땅(전선 계산은 enemyProv 그대로)
 const enemyProv=(f,p)=>p.pass&&p.own!==f&&!friendlyTerr(f,p.own)&&(atWarWith(f,p.own)||isTribe(p.own)&&false);
 // frontProvs(f) -> [{prov, foes:[적 구역], threat}]  적과 맞닿은 내 구역
 function frontProvs(f){f=f||G.me;const out=[];if(!wars(f).length)return out;
@@ -5444,7 +5447,7 @@ function waReach(cs){if(!NAVY_ON||!cs||!cs.length)return cs;const R=new Set();
  ④ 목표 앞으로 갈 때 군대마다 서로 다른 맞닿은 구역을 고른다(협공이 여러 구역에서). */
 let GRP_W0=3,GRP_MAX=20;const G3S={min:3,maxK:.45,minN:2000,floor:6000},SPLIT_NM=['선봉','좌익','우익','중군','후위','유격','별동'];
 function grpAxisSplit(f,ax){const tg=[],skip=[];for(const x of ax){const p=pv(x);if(!p||!p.pass)continue;
-    if(tOwned(f,x)||p.own==='none'||!G.facs[p.own]||enemyProv(f,p))tg.push(x);else skip.push(x);}
+    if(tOwned(f,x)||p.own==='none'||!G.facs[p.own]||atkProv(f,p))tg.push(x);else skip.push(x);}
   const by={};for(const x of skip){const o=pv(x).own;(by[o]=by[o]||[]).push(x);}
   const txt=Object.keys(by).map(o=>(isTribe(o)?facName(o)+'(부족)':facName(o))+' 땅은 전쟁 중이 아니라 건너뜀').join(' · ');
   const cut=tg.length>GRP_MAX?' · 목표는 '+GRP_MAX+'곳까지':'';return{tg:tg.slice(0,GRP_MAX),skip:skip.map(x=>({id:x,name:pv(x).name,own:pv(x).own})),skipTxt:josa(txt+cut)};}
@@ -5495,7 +5498,7 @@ function g3Min3(g){const o=g.order;if(!o||!o.lanes)return 0;let made=0;
   r.txt=r.prongs.map(p=>p.txt).join(' / ')+(r.reserve.length?' / 예비 '+r.reserve.length+'군':'');
   if(r.sweep)r.txt='이동·소탕 · '+r.txt;if(r.skipTxt)r.why=(r.why?r.why+' · ':'')+r.skipTxt;return r;};}
 // 그리는 중 표시용: 축 구역마다 'en'(점령 목표)·'way'(내 땅 경유지)·'skip'(전쟁 중이 아닌 나라) — 화면이 번호·윤곽을 고른다
-function axisKinds(ax){const f=G&&G.me;if(!f)return[];let n=0;return(ax||[]).map(id=>{const p=pv(id);if(!p||!p.pass)return{id,k:'skip',n:0};const k=tOwned(f,id)?'way':(p.own==='none'||!G.facs[p.own]||enemyProv(f,p))?'en':'skip';return{id,k,n:k==='skip'||n>=GRP_MAX?0:++n};});}
+function axisKinds(ax){const f=G&&G.me;if(!f)return[];let n=0;return(ax||[]).map(id=>{const p=pv(id);if(!p||!p.pass)return{id,k:'skip',n:0};const k=tOwned(f,id)?'way':(p.own==='none'||!G.facs[p.own]||atkProv(f,p))?'en':'skip';return{id,k,n:k==='skip'||n>=GRP_MAX?0:++n};});}
 /* 군단 자동 이름(sea2 추가 요청): ① 왕이 이끄는 군대 → "○○왕 친정군" ② 명장 → "○○ 군단"(능력 높은 명장) ③ 군대가 가장 많이 선 지역 → "요동 군단"(지역 이름 앞 2~3글자)
    같은 이름이 있으면 뒤에 2, 3… ④ 그래도 안 되면 비어 있는 가장 작은 번호 "N군단". 내부 id(g+G.grpN)는 그대로 고유. 자동 이름은 저절로 바뀌지 않음 — grpAutoRename(id)로 다시 짓기 */
 const regShort=n=>{let t=String(n||'').replace(/\(.*?\)/g,'').split('·')[0].trim().split(/\s+/)[0];return t.length>3?t.slice(0,3):t;};
@@ -5579,10 +5582,10 @@ const cgSys=fn=>{CAMP_SYS++;try{return fn();}finally{CAMP_SYS--;}};
 // 목표 구역(지금): {T,skip,skipTxt,foes,why}
 function campTargets2(f,tgt){const R={T:[],skip:[],skipTxt:'',foes:[],why:''};if(!tgt){R.why='목표를 고르세요';return R;}let ids=[];
   if(tgt.type==='nation'){const F=G.facs[tgt.f];if(!F||tgt.f===f){R.why='목표 나라가 없다';return R;}if(!F.alive){R.why=F.name+'은(는) 이미 없는 나라다';return R;}
-    if(!atWarWith(f,tgt.f)){R.why=josa(F.name+'과(와) 전쟁 중이 아니다');return R;}ids=G.provs.filter(p=>p.own===tgt.f&&p.pass).map(p=>p.id);}
+    if(!atWarWith(f,tgt.f)&&!cgTribe(tgt.f)){R.why=josa(F.name+'과(와) 전쟁 중이 아니다');return R;}ids=G.provs.filter(p=>p.own===tgt.f&&p.pass).map(p=>p.id);}
   else if(tgt.type==='region'){const r=regById(tgt.r);if(!r){R.why='목표 지역이 없다';return R;}ids=r.provs.filter(id=>pv(id)&&pv(id).pass&&!tOwned(f,id)&&!(pv(id).own==='none'&&isWaste(pv(id))));}
   else ids=(tgt.provs||[]).filter((id,i,a)=>a.indexOf(id)===i&&pv(id)&&pv(id).pass&&!tOwned(f,id));
-  const by={};for(const id of ids){const p=pv(id);if(p.own==='none'||!G.facs[p.own]||enemyProv(f,p))R.T.push(id);else{R.skip.push(id);by[p.own]=(by[p.own]||0)+1;}}
+  const by={};for(const id of ids){const p=pv(id);if(p.own==='none'||!G.facs[p.own]||atkProv(f,p))R.T.push(id);else{R.skip.push(id);by[p.own]=(by[p.own]||0)+1;}}
   R.T.sort((a,b)=>PIX[a]-PIX[b]);R.foes=[...new Set(R.T.map(id=>pv(id).own).filter(o=>o!=='none'))];
   R.skipTxt=josa(Object.keys(by).map(o=>facName(o)+' 땅 '+by[o]+'곳은 전쟁 중이 아니라 뺌').join(' · '));
   if(!R.T.length)R.why=R.skip.length?R.skipTxt:'차지할 적 구역이 없다';return R;}
@@ -5771,7 +5774,7 @@ function* campStepGen(){if(!G||!G.me||!Array.isArray(G.camps)||!G.camps.length)r
   for(const c of G.camps.slice()){yield;const TT=campTargets2(f,c.tgt),F=c.tgt.type==='nation'?G.facs[c.tgt.f]:null;
     c.grps=c.grps.filter(id=>grpById(id));if(!c.grps.length&&!c.out.some(id=>grpById(id))){campFinish(c,'나설 군단이 없어 멈췄다');continue;}
     if(F&&(!F.alive||!ownedProvs(F.id).length)){campFinish(c,F.name+'이(가) 무너졌다',true);continue;}
-    if(F&&!atWarWith(f,F.id)){campFinish(c,F.name+'과(와) 싸움을 멈췄다');continue;}
+    if(F&&!atWarWith(f,F.id)&&!cgTribe(F.id)){campFinish(c,F.name+'과(와) 싸움을 멈췄다');continue;}
     const go=TT.T.filter(x=>!(c.sea||[]).includes(x));
     if(!go.length){if(!F&&TT.skip.length&&!c.all.every(x=>tOwned(f,x))){campFinish(c,'싸울 상대가 없어졌다');continue;}campFinish(c,(c.sea||[]).length&&TT.T.length?'뭍의 목표를 모두 차지했다':'목표를 모두 차지했다',true);continue;}
     campRun(c,false);campAlarm(c);}}
@@ -10170,7 +10173,8 @@ function campTgt(){if(!CU)return null;return CU.tt==='nation'?{type:'nation',f:C
 const campOpts=()=>({tgt:campTgt(),grps:CU.grps,auto:CU.auto,def:CU.lv,risk:CU.risk,rally:CU.rally,recall:CU.recall,prep:CU.prep||null,regroup:CU.regroup!==false});
 function campPv(){const has1=CU.tt==='nation'?CU.f:CU.tt==='region'?CU.r:CU.provs.length;const k=G.turn+'|'+(G._ov||0)+'|'+armies().length+'|'+GLC.map(g=>g.id+(g.camp?'c':'')+g.armies.length).join()+'|'+JSON.stringify(campOpts());if(CU.k===k)return;CU.k=k;const t=performance.now();CU.pv=has1?call('campgPreview',campOpts()):null;CMS=performance.now()-t;
   if(CU.pv&&!CU.pv.ok&&CU.pv.needAuto&&!CU.auto&&!CU.noAuto&&!GLC.length){CU.askAuto=true;}else CU.askAuto=false;}
-const campFoes=()=>{const W=call('wars',me());return(Array.isArray(W)?W:[]).filter(f=>FAC[f]&&(call('ownedProvs',f)||[]).length);};
+const campNear=k=>{const m=me();return G.provs.some(p=>p.own===k&&(p.adj||[]).some(n=>{const q=pv(n);return q&&(q.own===m||(q.adj||[]).some(z=>pv(z)&&pv(z).own===m));}));}; // 내 땅에서 두 칸 안에 땅이 있는 부족만
+const campFoes=()=>{const W=call('wars',me()),L=(Array.isArray(W)?W:[]).slice();try{for(const k in G.facs){const F=G.facs[k];if(F&&F.alive&&F.kind==='tribe'&&k!==me()&&!L.includes(k)&&campNear(k))L.push(k);}}catch(e){} /*[TRIBE] 부족도 전역 목표*/return L.filter(f=>FAC[f]&&(call('ownedProvs',f)||[]).length);};
 function campRegs(){const W=new Set(campFoes()),o=[];if(typeof REGIONS==='undefined')return o;REGIONS.forEach((R,i)=>{const n=R.provs.filter(id=>pv(id)&&W.has(pv(id).own)).length;if(n)o.push({id:'r'+i,name:R.name,n});});return o.sort((a,b)=>b.n-a.n);}
 // 시작: 나라·지역·구역 가운데 하나를 미리 고른 채로 연다
 function campOpen(o){if(!campOn())return;o=o||{};const W=campFoes();if(!W.length){toast('전쟁 중인 나라가 없습니다',[],'선전포고한 뒤에 전역을 시작할 수 있습니다.','warn');return;}
