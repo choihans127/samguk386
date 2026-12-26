@@ -1,5 +1,5 @@
 // 삼국 386 오프라인 실행용. 판 번호가 바뀌면 새 파일을 받아 두고 다음에 열 때 새 판이 뜬다
-const V='s386-2cd493782d',CORE=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+const V='s386-c93ef56077',CORE=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;

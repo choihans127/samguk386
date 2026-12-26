@@ -1737,6 +1737,11 @@ function unrestOf(p){const X=p.home,O=p.own;if(!X||X===O||!p.pass||!isState(X)||
 function reviveTick(){for(const F of living()){if(!isState(F.id)||F.kind==='invader')continue;const n=ownedProvs(F.id).length;F.peak=Math.max(F.peak||0,n);
   if(F.peak>=6&&n>0&&n<F.peak*.5&&!(F.revT>G.turn-60)){F.revT=G.turn;F.peak=Math.max(n*1.6,6);F.mods.push({n:'중흥의 결속',field:.2,def:.2,draft:.3,left:60});F.weary=Math.max(0,(F.weary||0)-30);
     const t=F.name+'이(가) 나라를 잃을 위기에 결속했다(중흥: 15년 동안 야전력·방어 +20%, 징집 한도 +30%).';log(josa(t));news('event',josa(t),F.capital,[F.id]);}}}
+// [GHOST] 땅도 군대도 없이 살아 있는 것으로 남은 나라(한때 땅이 있었던 나라만)는 멸망 처리한다: 외교 목록에 '구역 0 · 병력 0'으로 남던 것
+function ghostSweep(){for(const F of living()){if(F.id===G.me||!isState(F.id)||F.kind==='invader'||F.offmapOnly||EDGE[F.id]||!(F.peak>0||F.capital&&pv(F.capital)))continue; // 지도에 도읍이 있는 나라이거나 한때 땅이 있었던 나라만
+    if(ownedProvs(F.id).length||G.armies.some(a=>a.own===F.id&&!a.gone)||G.train.some(t=>t.own===F.id))continue;
+    F.alive=false;F.goal=null;for(const k of Object.keys(G.rel))if(k.split('|').includes(F.id)&&G.rel[k].treaty==='war')G.rel[k].treaty='none';G.dcache={};G.bcache={};}}
+{const _rv=reviveTick;reviveTick=function(){const r=_rv.apply(this,arguments);try{ghostSweep();}catch(e){}return r;};}
 function revoltTick(){for(const p of G.provs){const u=unrestOf(p);if(!u||!u.chance||rnd()>=u.chance)continue;const O=p.own,X=p.home,m=mainF(p);
     if(m&&m.own===O){m.own=X;m.gar=Math.max(1000,Math.round(GAR0[m.tier]*.5));m.siege=0;}
     for(const a of G.armies.filter(a=>a.prov===p.id&&a.own===O)){const d=retreatDest(a)||capOf(O);if(d&&d!==p.id)a.prov=d;}
@@ -9457,7 +9462,10 @@ function provBlock(id,head){const p=pv(id),d=PROVS[PIX[id]],I=call('provInfo',id
   if(I&&d.pass!==false)h+=artProvRow(id)+(I.open&&p.own==='none'?'':provRows(I)); // [ART] 날씨 줄
   if(p.own===me()&&head)h+='<div class="seg"><button data-go="build">건물 짓기</button><button data-go="draft">징집</button></div>';
   return h;}
-const dipList=()=>FACTIONS.filter(f=>f.id!==me()&&['state','minor','invader'].includes(f.kind)&&(!G.facs||!G.facs[f.id]||G.facs[f.id].alive));
+const dipList=()=>{const L=FACTIONS.filter(f=>f.id!==me()&&['state','minor','invader'].includes(f.kind)&&(!G.facs||!G.facs[f.id]||G.facs[f.id].alive));
+  // [DYN] 판 도중에 생긴 나라(눌러앉은 북방 세력 등)는 FACTIONS에 없다: G.facs에서 찾아 넣는다
+  try{if(G&&G.facs){const has=new Set(FACTIONS.map(f=>f.id));for(const k in G.facs){const F=G.facs[k];if(!F||has.has(k)||k===me()||!F.alive||!['state','minor','invader'].includes(F.kind))continue;if(!(call('ownedProvs',k)||[]).length)continue;if(!FAC[k])facSync();L.push(Object.assign(FAC[k]||{id:k,color:F.color||'#888'},{name:F.name,kind:F.kind,capital:F.capital}));}}}catch(e){}
+  return L;};
 let dipMore=false,dipDet=false,tdDir='buy',tdSz='중',tdEd=false,tbKind='food',tbDir='buy',tbSz='중';
 const SZ=['소','중','대'],SZK={소:'s',중:'m',대:'l'},SZR={s:'소',m:'중',l:'대',소:'소',중:'중',대:'대'};
 const TIERN2=['풍문','파악','정탐','내통'],TIERNX=['파악: 정확한 인구·병력, 주력 병종','정탐: 병종 구성·식량·피로도·왕·명장·군대 위치','내통: 진행 중 방침·침공 조짐·성 수비대',''];
