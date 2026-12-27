@@ -7215,7 +7215,7 @@ const SASIN={
  b:{dragon:{food:.08,navyF:.10},tiger:{field:.07,cav:.05},bird:{siege:.10,supply:-.15},turtle:{def:.10}},
  s:{dragon:{food:.08,navyF:.15},tiger:{field:.10,cav:.08},bird:{siege:.15,supply:-.25},turtle:{def:.14,supply:-.30}},
  se:{dragon:0,bird:1,tiger:2,turtle:3},same:.5, // 수호신과 같은 사당은 +0.5배(합 1.5배)
- land:{dragon:['S9','S9b','S8'],tiger:['W3','W2b','W2'],bird:['G5','B12b','B11b'],turtle:['N6c','L18b','K13d']},
+ land:{dragon:['S8','S9','S8b'],tiger:['B2','B9','K9'],bird:['G5','B12b','B11b'],turtle:['K13d','K13','K14']},landV:2, // [LAND2] 한반도 기준 십자: 동 실직·서 당성·남 고자·북 갑산
  shrine:{food:900,iron:40,turns:6,ai:.2},
  yellow:{k:.25,turns:3,need:4},
  first:20,cool:40,reach:3,
@@ -7256,13 +7256,13 @@ function ssDirGod(f){const c=capOf(f),P0=c?pv(c):ownedProvs(f)[0];if(!P0)return 
   if(ax>ay*1.35)return h;if(ay>ax*1.35)return v;return ssR()<.5?h:v;}
 function ssAssign(){const S=G.sasin;for(const F of living())if(!S.g[F.id]&&!EDGE[F.id]&&!F.offmapOnly){S.g[F.id]=ssDirGod(F.id);S.rd[F.id]=Math.max(SASIN.first,G.turn+8);ssBump();}}
 function ssInit(o){o=typeof o==='object'&&o?o:{};G.sasin={v:1,seed:((G.seed0|0)^0x5a51f17)|0,g:{},land:{},sh:{},rd:{},yu:{},yd:{},fz:{},sk:{},hd:{},bs:[],nb:0,nk:null,n:1,ev:[]};const S=G.sasin;for(let i=0;i<4;i++)ssR();
-  for(const k of SS4)S.land[k]=SASIN.land[k].find(id=>pv(id)&&pv(id).pass)||SASIN.land[k][0];
+  for(const k of SS4)S.land[k]=SASIN.land[k].find(id=>pv(id)&&pv(id).pass)||SASIN.land[k][0];S.lv=SASIN.landV;
   if(G.me){S.g[G.me]=SS4.includes(o.god)?o.god:'dragon';S.rd[G.me]=SASIN.first;}
   ssAssign();for(const f in S.g)S.rd[f]=SASIN.first;S.nb=SASIN.beast.first+Math.floor(ssR()*SASIN.beast.var);S.nk=SSE[Math.floor(ssR()*4)];return G;}
 {const _ng=newGame;newGame=function(me,seed,opts){const r=_ng.apply(this,arguments);if(G&&opts&&typeof opts==='object'&&opts.sasin)ssInit(opts.sasin);return r;};}
 // 불러온 판: 빠진 칸만 채운다(사신수 없는 저장은 그대로 꺼짐)
 function ssFix(){const S=G&&G.sasin;if(!S)return;if(typeof S!=='object'||!S.g||!S.land){delete G.sasin;return;}for(const k of['sh','rd','yu','yd','fz','sk','hd'])if(!S[k]||typeof S[k]!=='object')S[k]={};if(!Array.isArray(S.bs))S.bs=[];if(!Array.isArray(S.ev))S.ev=[];if(typeof S.nb!=='number')S.nb=G.turn+SASIN.beast.gap;S.n=(S.n||0)+1;
-  for(const k of SS4)if(!pv(S.land[k]))S.land[k]=SASIN.land[k].find(id=>pv(id)&&pv(id).pass);S.bs=S.bs.filter(b=>b&&SSE.includes(b.k)&&pv(b.prov));}
+  if((S.lv||1)<SASIN.landV){for(const k of SS4)if(!S.sh[k]){const n=SASIN.land[k].find(id=>pv(id)&&pv(id).pass);if(n)S.land[k]=n;}S.lv=SASIN.landV;}for(const k of SS4)if(!pv(S.land[k]))S.land[k]=SASIN.land[k].find(id=>pv(id)&&pv(id).pass);S.bs=S.bs.filter(b=>b&&SSE.includes(b.k)&&pv(b.prov));}
 {const _lo=loadObj;loadObj=function(o){const r=_lo.apply(this,arguments);if(r===true)ssFix();SS_CINE=null;return r;};}
 /* ---------- 알림 ---------- */
 function ssSay(t,prov,fs,kind){t=txtFix(josa(t));const S=G.sasin,me=G.me,mine=!me||fs.includes(me)||(prov&&pv(prov).own===me),near=mine||fs.some(f=>(G._nb||[]).includes(f));if(near||kind==='beast')log(t);else G.lastLog=t;
@@ -9261,10 +9261,18 @@ function crest(k,r,st,ink){const R=Math.min(3,dpr),key=k+r+st+(ink?'i':'')+R;let
   if(im.complete&&im.naturalWidth)SPRT.set(key,c);return c;}
 let MK={k:'',L:[]};const DR={n:0};
 function drawMap(lod){DR.n=0;if(!on()){if(MODE)modeOff();return;}ringAt();const S=G.sasin,k=G.turn+'|'+S.n+'|'+(G._ov||0)+'|'+G.seed0;if(MK.k!==k)MK={k,L:ssMarks()};const ink=inkOn(),r=lod<=0?9:lod===1?11:lod===2?13:15;
-  for(const m of MK.L){const p=pv(m.prov);if(!p)continue;const mf=mainFort(p),c=toS(mf?anchorW(p):midW(p)),big=mf&&lod>=2,x=m.beast?c[0]:c[0]-(mf?r+(big?19:9):0),y=m.beast?c[1]-r-(big?26:mf?10:4):c[1]-(big?4:0);if(x<-50||y<-50||x>cw+50||y>ch+60)continue;const im=crest(m.k,m.beast?r+1:r,m.beast?'b':m.done?'d':'l',ink),z=im.width/Math.min(3,dpr);ctx.globalAlpha=ink?.92:1;ctx.drawImage(im,x-z/2,y-z/2,z,z);ctx.globalAlpha=1;DR.n++;
+  for(const m of MK.L){if(m.land)continue;const p=pv(m.prov);if(!p)continue;const mf=mainFort(p),c=toS(mf?anchorW(p):midW(p)),big=mf&&lod>=2,x=m.beast?c[0]:c[0]-(mf?r+(big?19:9):0),y=m.beast?c[1]-r-(big?26:mf?10:4):c[1]-(big?4:0);if(x<-50||y<-50||x>cw+50||y>ch+60)continue;const im=crest(m.k,m.beast?r+1:r,m.beast?'b':m.done?'d':'l',ink),z=im.width/Math.min(3,dpr);ctx.globalAlpha=ink?.92:1;ctx.drawImage(im,x-z/2,y-z/2,z,z);ctx.globalAlpha=1;DR.n++;
     if(lod>=1)label(m.beast?SSN[m.k]+' '+m.left+'턴':m.done?SSN[m.k]+'의 사당':m.left?'사당 '+m.left+'턴':SSN[m.k]+'의 땅',x,m.beast?y-r-9:y+r+8,10,m.beast?'#ffb0a0':m.done?'#ffe9b0':'#fff','center');}
   for(const id in S.fz){if(!(S.fz[id].u>G.turn))continue;const f=ft(id);if(!f)continue;const q=toS(P(f.lon,f.lat));ctx.save();ctx.lineWidth=3;ctx.strokeStyle='rgba(200,240,255,.95)';ctx.setLineDash([3,4]);ctx.beginPath();ctx.arc(q[0],q[1],17,0,7);ctx.stroke();ctx.restore();}
   if(MODE)for(const t of MODE.L){const q=tgS(t);if(!q)continue;const s=MODE.sel===t;ctx.save();ctx.lineWidth=s?4:2.6;ctx.strokeStyle=COL[MODE.k][s?2:0];ctx.shadowColor=COL[MODE.k][0];ctx.shadowBlur=s?12:6;ctx.beginPath();ctx.arc(q[0],q[1],s?24:20,0,7);ctx.stroke();ctx.restore();}}
+/* [LAND2] 사신의 땅은 군대·이름보다 위에, 방위 글자와 함께 크게 그린다 */
+const SSDIR={dragon:'동',tiger:'서',bird:'남',turtle:'북'};
+function drawLands(lod){if(!on())return;const ink=inkOn(),r=lod<=0?13:lod===1?15:lod===2?17:19;
+  for(const m of MK.L){if(!m.land)continue;const p=pv(m.prov);if(!p)continue;const mf=mainFort(p),c=toS(mf?anchorW(p):midW(p)),big=mf&&lod>=2,x=c[0]-(mf?r+(big?19:9):0),y=c[1]-(big?4:0);if(x<-50||y<-50||x>cw+50||y>ch+60)continue;const C=COL[m.k],im=crest(m.k,r,m.done?'d':'l',ink),z=im.width/Math.min(3,dpr);
+    ctx.save();ctx.lineWidth=2.2;ctx.strokeStyle=ink?'rgba(250,244,228,.95)':C[2];ctx.shadowColor=C[0];ctx.shadowBlur=ink?0:9;ctx.beginPath();ctx.arc(x,y,r+3.2,0,7);ctx.stroke();ctx.restore();
+    ctx.globalAlpha=ink?.95:1;ctx.drawImage(im,x-z/2,y-z/2,z,z);ctx.globalAlpha=1;DR.n++;
+    const bx=x+r*.78,by=y+r*.78,br=Math.max(6.5,r*.5);ctx.save();ctx.beginPath();ctx.arc(bx,by,br,0,7);ctx.fillStyle=ink?'#2a2620':C[1];ctx.fill();ctx.lineWidth=1.4;ctx.strokeStyle=ink?'#f4eedc':C[2];ctx.stroke();ctx.fillStyle='#fff6dc';ctx.font='800 '+Math.round(br*1.25)+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(SSDIR[m.k],bx,by+.5);ctx.restore();
+    label(m.done?SSN[m.k]+'의 사당':m.left?'사당 '+m.left+'턴':SSN[m.k]+'의 땅',x,y+r+10,lod<=0?10:11,m.done?'#ffe9b0':'#fff','center');}}
 /* ---------- 대상 고르기 ---------- */
 let MODE=null;
 const tgS=t=>{if(t.k==='army'){const a=army(t.id);return a?toS(armyW(a)):null;}if(t.k==='fort'){const f=ft(t.id);return f?toS(P(f.lon,f.lat)):null;}return pv(t.prov)?toS(midW(pv(t.prov))):null;};
@@ -9305,7 +9313,7 @@ function choose(fid,go){if(!want()){go();return;}const old=$('ssgod');if(old)old
 const menuBtn=()=>'<button data-sscine="1" aria-pressed="'+ANIM+'">강림 연출 보기: '+(ANIM?'켜짐':'꺼짐')+'<small>사신수가 나타날 때의 전체 화면 영상</small></button>';
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-sscine]');if(!b)return;ANIM=!ANIM;try{localStorage.setItem('s407_sscine',ANIM?'1':'0');}catch(e2){}PK='';svMenuRender();});
 window.__ss={play:(k,p)=>play({k,prov:p||null},()=>{}),cur:()=>CUR&&{k:CUR.k,mode:CUR.mode,cls:CUR.el.className},last:()=>last,ring:()=>!!RG,mode:()=>MODE&&{k:MODE.k,n:MODE.L.length,sel:MODE.sel&&MODE.sel.id},tg:i=>MODE&&tgS(MODE.L[i]),drawn:()=>DR.n,blobs:()=>[...BLB.keys()],anim:v=>{ANIM=v;},open:()=>chipOpen('ss')};
-return{on,play,alive,hold,drawMap,tapMap,modeOff,chip,pop,provH,armyH,fortH,genB,facH,opt,choose,menuBtn,preload,mode:()=>!!MODE};})();
+return{on,play,alive,hold,drawMap,drawLands,tapMap,modeOff,chip,pop,provH,armyH,fortH,genB,facH,opt,choose,menuBtn,preload,mode:()=>!!MODE};})();
 /* ---------- 병종 표식: 얼굴 대신 나라 깃발과 무기(징집 카드·군대 줄) ---------- */
 const EMB={spr:'spear2',inf:'shield',arc:'bow',cav:'horse',hvy:'horseA',pinf:'shieldP',linf:'pike',nang:'plume',xbw:'xbow',harc:'horseB',khv:'horseG',gkhv:'horseG'};
 function embDraw(g,u){const k=EMB[u]||'shield',O='#15130f',ST=['#f4f7f8','#9fb0b8','#5d6c74'],GO=['#ffeeb0','#dcae4c','#8a6120'],WD=['#c08a4c','#8a5a2b','#5a3818'],lg=(a,x0,y0,x1,y1)=>{const q=g.createLinearGradient(x0,y0,x1,y1);q.addColorStop(0,a[0]);q.addColorStop(.5,a[1]);q.addColorStop(1,a[2]);return q;};
@@ -9591,7 +9599,7 @@ function drawBody(){
         if(INKM||winTx()){/*[ART]*/ctx.lineJoin='round';ctx.lineWidth=2.6;ctx.strokeStyle=INKM?'rgba(246,239,220,.85)':'rgba(8,12,10,.82)';ctx.strokeText(t,c[0],c[1]);if(INKM){ctx.fillStyle=p.pass===false||p.waste?'rgba(34,29,24,.6)':'rgba(34,29,24,.9)';ctx.fillText(t,c[0],c[1]);continue;}}else{ctx.fillStyle='rgba(8,12,10,.7)';ctx.fillText(t,c[0]+.7,c[1]+.7);}ctx.fillStyle=p.pass===false||p.waste?'rgba(255,255,255,.55)':'rgba(255,255,255,.82)';ctx.fillText(t,c[0],c[1]);}}
     drawRegionNames(lod,free,taken);drawRangeNames(lod,free,taken);}
   for(const[qx,qy0,k,col0,sm,wy]of PLNUM){const qy=qy0-(sm?14:18),r=sm?7:9,col=wy?'#f4f1e6':col0;if(qx<-20||qx>cw+20||qy<-20||qy>ch+20)continue;ctx.beginPath();ctx.arc(qx,qy,r,0,6.283);ctx.fillStyle=col;ctx.fill();ctx.lineWidth=sm?1.5:2;ctx.strokeStyle=sm||wy?'rgba(10,16,10,.9)':THM.numRing;ctx.stroke();ctx.fillStyle=lightCol(col)?'#141005':'#fff';ctx.font='800 '+(sm?10:12)+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(k),qx,qy+.5);}
-  pt('labels');drawPins(lod);
+  pt('labels');SSU.drawLands(lod);/*[SASIN]*/drawPins(lod);
   // 침입 예고: 노리는 구역에 붉은 점선 고리와 남은 턴
   if(G&&G.raids&&lod>=1)for(const z of G.raids){const p=pv(z.prov);if(!p)continue;if(!SPC.on&&z.target!==me()&&z.by!==me()&&z.by!=='wa'&&!(p.own===me()))continue;
     const c=toS(midW(p));if(c[0]<-60||c[0]>cw+60||c[1]<-40||c[1]>ch+40)continue;const left=Math.max(0,z.turn-G.turn),on=Math.floor(now/600)%2;
