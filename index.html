@@ -9254,7 +9254,7 @@ function play(c,done){if(CUR)CUR.end(true);const k=c.k,C=COL[k];if(!C){done&&don
   const el=document.createElement('div');el.id='sscine';el.setAttribute('role','dialog');el.setAttribute('aria-label',SSN[k]+(EV[k]?' 출현':' 강림'));el.className='wait'+(k==='yellow'?' yl':'');{const W1=innerWidth,H1=innerHeight,L=W1>H1,S=L?1.46*H1:1.3*W1;el.style.cssText='--c0:'+C[0]+';--c1:'+C[1]+';--c2:'+C[2]+';--s:'+S+'px;--x:'+(L?60:50)+'%;--y:'+(L?50:40)+'%;--tx:'+(L?-.1*W1:0)+'px;--ty:'+(L?0:.1*H1)+'px;--f:'+(Math.max(W1*1.2,H1*1.12)/S).toFixed(3);}
   el.innerHTML='<div class="sv"><img class="s0" alt="" src="'+(ART9[k]||'')+'"><div class="svig"></div></div><div class="stn"></div><div class="stt"><div class="shan"><b>'+HAN[k][0]+'</b><b>'+HAN[k][1]+'</b></div><div class="stx"><i></i><h2>'+SSN[k]+(EV[k]?' 출현':' 강림')+'</h2><p>'+SUB[k]+'</p><em'+(EV[k]?' class="ev"':'')+'>'+(EV[k]?'凶獸':'降臨')+'</em></div></div><div class="sbar t"></div><div class="sbar b"></div><div class="sfl"></div>';
   document.body.appendChild(el);const sv=el.querySelector('.sv');let tm=0,wt=0,st=0,v=null,over=false;const w=c.prov&&pv(c.prov)?midW(pv(c.prov)):null;
-  const start=d=>{if(st||over)return;st=1;clearTimeout(wt);el.style.setProperty('--d',d+'ms');el.classList.remove('wait');void el.offsetWidth;el.classList.add('go');tm=setTimeout(()=>X.end(),d);};
+  const start=(d,sl)=>{if(st||over)return;st=1;clearTimeout(wt);el.style.setProperty('--d',d+'ms');el.classList.remove('wait');void el.offsetWidth;el.classList.add('go');tm=setTimeout(()=>X.end(),d+(sl||0));};/*[END] 영상은 실제로 끝났을 때 닫는다. sl은 영상이 멈췄을 때를 위한 여유*/
   const still=()=>{if(st||over)return;clearTimeout(wt);if(v){try{v.pause();v.removeAttribute('src');v.load();}catch(e){}v.remove();v=null;}X.mode='jpg';const im=new Image();im.alt='';let ok=0;const go=()=>{if(ok)return;ok=1;start(2500);};im.onload=()=>{if(ok)return;sv.querySelector('.s0').replaceWith(im);go();};im.onerror=()=>{X.mode='crest';go();};wt=setTimeout(()=>{X.mode='crest';go();},1200);im.src=DIR+k+'.jpg';};
   const X=CUR={k,mode:'video',el,end:now=>{if(over)return;over=true;clearTimeout(tm);clearTimeout(wt);if(v){try{v.pause();}catch(e){}}CUR=null;last={k,mode:X.mode,cut:!!now};
       el.classList.add('off');if(w)try{centerOn(w);if(BUSYT)BUSYT.show=true;draw();}catch(e){}finally{if(BUSYT)BUSYT.show=!!BUSYT.ph;}
@@ -9263,8 +9263,8 @@ function play(c,done){if(CUR)CUR.end(true);const k=c.k,C=COL[k];if(!C){done&&don
   v=document.createElement('video');if(!v.canPlayType||!v.canPlayType('video/mp4')){still();return;}
   v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.disableRemotePlayback=true;v.preload='auto';v.muted=!SND;v.volume=.9;const url=BLB.get(k);let tried=!url;v.src=url||DIR+k+'.mp4';
   const go=()=>{const p=v&&v.play();if(p&&p.catch)p.catch(e=>{if(over||!v)return;if(e&&e.name==='NotAllowedError'&&!v.muted){v.muted=true;go();}else if(e&&e.name==='NotAllowedError')still();});};
-  v.addEventListener('playing',()=>{const s=sv.querySelector('.s0');if(st)return;if(s)s.style.opacity=0;start(Math.round((v.duration>0&&isFinite(v.duration)?v.duration:6)*1000));});
-  v.addEventListener('ended',()=>X.end());v.addEventListener('error',()=>{if(st||over)return;if(!tried){tried=true;v.src=DIR+k+'.mp4';go();}else still();});
+  v.addEventListener('playing',()=>{const s=sv.querySelector('.s0');if(st)return;if(s)s.style.opacity=0;start(Math.round((v.duration>0&&isFinite(v.duration)?v.duration:6)*1000),2500);});
+  v.addEventListener('ended',()=>{if(over)return;clearTimeout(tm);tm=setTimeout(()=>X.end(),600);});/*[END] 마지막 장면을 0.6초 머금는다*/v.addEventListener('error',()=>{if(st||over)return;if(!tried){tried=true;v.src=DIR+k+'.mp4';go();}else still();});
   sv.insertBefore(v,sv.lastChild);wt=setTimeout(still,1500);go();}
 let last=null;
 // 지도 위 마무리: 빛 고리 셋과 이름표(DOM, 1.6초). 지도가 움직이면 따라간다
