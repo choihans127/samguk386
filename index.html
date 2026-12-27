@@ -7224,8 +7224,8 @@ const SASIN={
  home:{food:900,iron:40,turns:6,ai:.35,pop:30000}, // [HOME] 도읍의 수호신 사당: 서야 가호와 강림이 켜진다
  yellow:{k:.25,turns:3,need:4},
  first:20,cool:40,reach:3,
- dragon:{army:.16,cap:9000,gar:.12,navy:.35,sk:2},tiger:{army:.28,cap:14000,sk:2},bird:{gar:.45,wall:1,step:1,army:.08},turtle:{turns:3,loss:.08},
- shake:.12, // 기세가 꺾인 군대의 전투력
+ dragon:{army:.25,gar:.20,navy:.5,sk:3},tiger:{army:.5,sk:3},bird:{gar:.45,wall:1,step:1,army:.08},turtle:{turns:4,loss:0,push:2,far:6}, // [CAST2] 한도 없음 · 주작은 도읍만 옛 효과 · 현무는 밀어내기
+ shake:.20, // 기세가 꺾인 군대의 전투력
  gen:.05,
  ai:{p:.3,tiger:9000,dragon:9000,fleet:3000,gar:2500},
  beast:{first:25,gap:25,var:16,turns:3,lead:.9,taotie:{here:.5,near:.18,stock:.012,hmod:.7},hundun:{},qiongqi:{army:.07,gar:.08},taowu:{def:.4,turns:4}}};
@@ -7303,12 +7303,18 @@ function ssReach(f){const d={},q=[];for(const p of G.provs)if(p.own===f){d[p.id]
 function ssFleets(f,p){const o=[];if(typeof nv2At!=='function'||!NAVY_ON)return o;for(const s of seaOf(p.id)){const c=seaTable()[s];if(!c||!c.n)continue;for(const g in c.n)if(c.n[g]>=300&&G.facs[g]&&G.facs[g].alive&&hostile(f,g))o.push({f:g,s,n:Math.round(c.n[g])});}return o;}
 // 고를 수 있는 대상 [{id,k,prov,name,sub,w(값어치)}]
 function ssTargets(f){if(!ssOn())return[];const k=G.sasin.g[f],L=[];if(!k)return L;
-  if(k==='turtle'){for(const x of G.forts){if(!x.show||x.own!==f)continue;const b=besiegers(x),n=sumF(b,tot),p=pv(x.prov);L.push({id:x.id,k:'fort',prov:x.prov,name:fortLabel(x),sub:b.length?'포위군 '+fmt(n):'수비 '+fmt(x.gar),w:b.length?1e6+n*(G.facs[f].capital===x.prov?3:1)*x.tier:x.tier*100+x.gar/1e3+(front(p)?500:0),sg:b.length});}}
-  else if(k==='bird'){for(const x of G.forts){if(!x.show||!hostile(f,x.own))continue;const b=besiegers(x);if(!b.length||b[0].own!==f)continue;L.push({id:x.id,k:'fort',prov:x.prov,name:fortLabel(x),sub:'수비 '+fmt(x.gar),w:x.gar*x.tier});}}
+  if(k==='turtle'){for(const x of G.forts){if(!x.show||x.own!==f)continue;const b=besiegers(x),n=sumF(b,tot),p=pv(x.prov);if(!b.length||ssFz(x))continue;L.push({id:x.id,k:'fort',prov:x.prov,name:fortLabel(x),sub:'포위군 '+fmt(n),w:1e6+n*(G.facs[f].capital===x.prov?3:1)*x.tier,sg:b.length});}}
+  else if(k==='bird'){for(const x of G.forts){if(!x.show||!hostile(f,x.own))continue;const b=besiegers(x);if(!b.length||b[0].own!==f||ssFz(x))continue;const cp=ssCapF(x);L.push({id:x.id,k:'fort',prov:x.prov,name:fortLabel(x),sub:(cp?'도읍 · 수비 ':'함락 · 수비 ')+fmt(x.gar),w:x.gar*x.tier*(cp?.5:1),cap:cp});}}
   else{const R=ssReach(f);if(k==='tiger'){for(const a of G.armies){if(a.gone||a.sail||!hostile(f,a.own)||!(a.prov in R))continue;const n=tot(a);if(n<1000)continue;L.push({id:a.id,k:'army',prov:a.prov,name:a.n,sub:facName(a.own)+' '+fmt(n),w:n*(pv(a.prov).own===f?1.5:1)});}}
     else{const by={};for(const a of G.armies){if(a.gone||a.sail||!hostile(f,a.own)||!(a.prov in R))continue;(by[a.prov]=by[a.prov]||[]).push(a);}
       for(const id in R){const p=pv(id),A=by[id]||[],fl=has(p,'해안')?ssFleets(f,p):[];if(!A.length&&!(fl.length&&hostile(f,p.own)))continue;const n=sumF(A,tot),s=sumF(fl,q=>q.n);L.push({id,k:'prov',prov:id,name:p.name,sub:[n?'군대 '+fmt(n):'',s?'함대 '+fmt(s):''].filter(Boolean).join(' · '),w:n+s*1.2,n,s});}}}
   return L.sort((x,y)=>y.w-x.w);}
+const ssCapF=x=>{const F=G.facs[x.own];return!!F&&F.capital===x.prov&&pv(x.prov).main===x.id;}; // 도읍의 주성
+// [CAST2] 현무: 포위군을 제 땅 쪽으로 두 칸 밀어낸다. 뭍으로 닿는 제 땅이 없으면(바다를 건너온 군대) 본국으로 돌려보낸다
+function ssPush(a,x,now){const S=G.sasin,C=SASIN.turtle,p0=x.prov,d={[p0]:0},par={},q=[p0];let hit=null;
+  for(let h=0;h<q.length&&!hit;h++){const c=q[h];if(d[c]>=C.far)continue;for(const nb of nbrId(c)){if(nb in d)continue;const m=pv(nb);if(!m||!m.pass)continue;d[nb]=d[c]+1;par[nb]=c;q.push(nb);if(friendlyTerr(a.own,m.own)){hit=nb;break;}}}
+  let to=null;if(hit){to=hit;while(d[to]>C.push)to=par[to];}else{const cap=capOf(a.own);to=cap&&pv(cap)&&pv(cap).own===a.own?cap:(ownedProvs(a.own)[0]||{}).id||null;if(!to){const far=q.filter(id=>d[id]===C.push);to=far[0]||null;}}
+  a.siege=null;a.from=null;a.retreat=false;if(to&&to!==a.prov){a.back=null;a.prov=to;}a.moved=true;S.hd[a.id]=G.turn+(now?0:1);addMor(a,-10);return to;}
 const ssLose=(a,k,why,cap)=>{const n=lose(a,Math.min(cap||1e9,tot(a)*k));noteLoss(a,n,why);return n;};
 function ssShake(a,now){const S=G.sasin,sh=S.g[a.own]==='bird'?1:0;S.sk[a.id]=Math.max(S.sk[a.id]||0,G.turn+SASIN.tiger.sk-sh+(now?0:1));a.moved=true;S.hd[a.id]=G.turn+(now?0:1);addMor(a,-15);}
 // ssCastGo(나라, 대상, 턴 처리 중인가) → {ok,k,f,prov,vic,text}. 턴 처리 중에 맞은 군대는 다음 턴에도 발이 묶인다(플레이어가 썼을 때와 같은 한 차례)
@@ -7317,8 +7323,9 @@ function ssCastGo(f,tg,inTurn){const S=G.sasin,k=S.g[f],p=pv(tg.prov),C=SASIN[k]
     let s=0;for(const q of ssFleets(f,p)){const N=navyS(q.f);if(!N||!N.p)continue;s+=nv2LoseAt(q.f,q.s,nv2Man(N)?C.navy:C.navy*Math.min(1,q.n/N.p))||0;if(!A.length)vic=q.f;}
     t=nm+'의 청룡이 '+p.name+'에 벼락 폭풍을 내렸다. '+(n?'적 병력 '+fmt(n)+(s?', 함대 '+fmt(s):''):'적 함대 '+fmt(s))+'을(를) 잃었다.';}
   else if(k==='tiger'){const a=armyById(tg.id);if(!a)return{ok:false,why:'대상이 사라졌다'};vic=a.own;n=ssLose(a,C.army,'번개 발톱',C.cap);ssShake(a,!inTurn);t=nm+'의 백호가 '+p.name+'의 '+a.n+'을(를) 찢었다. 적 병력 '+fmt(n)+'을(를) 잃었다.';}
-  else if(k==='bird'){const x=ft(tg.id);vic=x.own;n=Math.round(x.gar*C.gar);x.gar-=n;for(const a of inside(x))n+=ssLose(a,C.army,'화염 폭풍');if(p.b&&p.b.wall>0)p.b.wall-=C.wall;x.siege=Math.min(Math.max(0,needOf(x)-1),(x.siege||0)+C.step);t=nm+'의 주작이 '+fortLabel(x)+'을(를) 화염 폭풍으로 뒤덮었다. 수비대 '+fmt(n)+'을(를) 잃고 성벽이 무너졌다.';}
-  else{const x=ft(tg.id),b=besiegers(x);vic=b.length?b[0].own:null;S.fz[x.id]={f,u:G.turn+C.turns};t=nm+'의 현무가 '+fortLabel(x)+'을(를) 얼음으로 감쌌다. '+C.turns+'턴 동안 함락되지 않는다.';}
+  else if(k==='bird'){const x=ft(tg.id),lb=fortLabel(x);vic=x.own;if(ssCapF(x)){n=Math.round(x.gar*C.gar);x.gar-=n;for(const a of inside(x))n+=ssLose(a,C.army,'화염 폭풍');if(p.b&&p.b.wall>0)p.b.wall-=C.wall;x.siege=Math.min(Math.max(0,needOf(x)-1),(x.siege||0)+C.step);t=nm+'의 주작이 도읍 '+lb+'을(를) 화염 폭풍으로 뒤덮었다. 수비대 '+fmt(n)+'을(를) 잃고 성벽이 무너졌다.';}
+    else{n=Math.round(x.gar);capture(x,0);t=nm+'의 주작이 '+lb+'을(를) 화염 폭풍으로 불태웠다. 성이 그대로 떨어졌다.';}}
+  else{const x=ft(tg.id),b=besiegers(x);vic=b.length?b[0].own:null;for(const a of b){n+=tot(a);ssPush(a,x,!inTurn);}x.siege=0;x.sp=0;x.bsT=0;S.fz[x.id]={f,u:G.turn+C.turns};t=nm+'의 현무가 '+fortLabel(x)+'의 포위군'+(n?' '+fmt(n):'')+'을(를) 얼음으로 밀어냈다. '+C.turns+'턴 동안 함락되지 않는다.';n=0;}
   S.rd[f]=G.turn+SASIN.cool;ssBump();cleanup();t=ssSay(t,p.id,[f,vic].filter(Boolean));return{ok:true,k,f,prov:p.id,vic,text:t,loss:n};}
 // 플레이어
 function ssCast(id){const f=G.me;if(!ssOn()||!f)return{ok:false,why:'사신수가 꺼진 판'};if(!ssReady(f))return{ok:false,why:ssLeft(f)+'턴 뒤에 부를 수 있다'};const t=ssTargets(f).find(x=>x.id===id);if(!t)return{ok:false,why:'고를 수 없는 대상'};return ssCastGo(f,t,false);}
@@ -7333,7 +7340,7 @@ function ssAi(){const S=G.sasin;if(prep())return;const A=SASIN.ai;
     else{const L=ssTargets(f).filter(x=>k==='tiger'?W.includes((armyById(x.id)||{}).own):true)[0];if(L&&(k==='tiger'?tot(armyById(L.id))>=A.tiger:L.n>=A.dragon||L.s>=A.fleet))t=L;}
     if(!t||ssR()>=A.p)continue;const r=ssCastGo(f,t,true);if(r.ok)ssCineAdd({...r,kind:'cast',force:r.vic===G.me});}}
 /* ---------- 포위: 빙결 ---------- */
-function ssSiege(f,bs){for(const b of bs){const n=ssLose(b,SASIN.turtle.loss,'빙결');if(b.own===G.me&&n)log(b.n+': 얼음 속에서 '+fmt(n)+'을(를) 잃었다.');}}
+function ssSiege(f,bs){if(!SASIN.turtle.loss)return;for(const b of bs){const n=ssLose(b,SASIN.turtle.loss,'빙결');if(b.own===G.me&&n)log(b.n+': 얼음 속에서 '+fmt(n)+'을(를) 잃었다.');}}
 /* ---------- 흉수 ---------- */
 function ssSpawn(){const S=G.sasin,k=SSE.includes(S.nk)?S.nk:SSE[Math.floor(ssR()*4)],K=SSE.filter(q=>q!==k),B=SASIN.beast,E={};let mx=1;for(const F of living())if(F.kind!=='invader'){E[F.id]=eqN(F.id);mx=Math.max(mx,E[F.id]);}
   const C=[];let T=0;for(const p of G.provs){if(!p.pass||!(p.own in E)||ssBeastAt(p.id))continue;if((k==='taowu'||k==='qiongqi')&&!(mainF(p)&&mainF(p).own===p.own))continue;if(k==='hundun'&&!G.armies.some(a=>a.prov===p.id&&!a.sail))continue;const w=frOf(p)*(1+B.lead*E[p.own]/mx)*(G.facs[p.own].capital===p.id?.5:1);T+=w;C.push([p,w]);}
@@ -9311,7 +9318,7 @@ function pop(){const I=ssInfo();if(!I)return'';const Y=I.yellow;const H=I.home;l
   if(Y.until)h+='<div class="ssy">'+img('yellow')+'황룡이 지킨다 · '+Y.until+'턴 남음</div>';else if(!Y.used)h+='<button class="ssgo" data-ss="yellow"'+(Y.ok?'':' disabled')+' style="--c0:'+COL.yellow[0]+'"><b>황룡 강림</b><small>'+(Y.ok?'3턴 동안 모든 군대·성 +25% · 한 번뿐':'네 땅의 사당 '+Y.n+'/4')+'</small></button>';
   h+='<div class="lbl">사신의 땅</div>'+I.lands.map(l=>'<div class="ssl"><button data-ss="see" data-p="'+esc(l.prov)+'">'+img(l.k)+'<span><b>'+esc(l.pname)+'</b><small>'+esc(l.own==='none'?'주인 없음':nameOf(l.own))+(l.done?' · 사당':l.left?' · 사당 '+l.left+'턴':'')+'<br>'+esc(l.eff)+'</small></span></button>'+(l.mine&&!l.done&&!l.left?'<button class="sb" data-ss="shrine" data-k="'+l.k+'"'+(l.can&&l.can.ok?'':' disabled')+'>사당 짓기<small>식량 '+num(I.cost.food)+' · 철 '+I.cost.iron+' · '+I.cost.turns+'턴'+(l.can&&!l.can.ok?' — '+esc(l.can.why):'')+'</small></button>':'')+'</div>').join('');
   if(I.beasts.length)h+='<div class="lbl">흉수</div>'+I.beasts.map(b=>'<div class="ssl ev"><button data-ss="see" data-p="'+esc(b.prov)+'">'+img(b.k)+'<span><b>'+b.name+' · '+esc(b.pname)+'</b><small>'+b.skill+' · '+b.left+'턴 뒤 물러감</small></span></button></div>').join('');return h;}
-const castTxt=k=>({dragon:'적 지방의 군대와 함대를 친다',tiger:'적 군대 하나를 찢는다',bird:'내가 포위한 성을 태운다',turtle:'내 성 하나를 3턴 동안 지킨다'})[k];
+const castTxt=k=>({dragon:'적 지방의 군대 25% · 함대 절반을 없앤다',tiger:'적 군대 하나의 절반을 없앤다',bird:'내가 포위한 성을 바로 함락시킨다(도읍 제외)',turtle:'포위군을 밀어내고 4턴 동안 지킨다'})[k];
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-ss]');if(!b||b.disabled||!on())return;e.stopPropagation();const k=b.dataset.ss;
   if(k==='cast')modeOn();else if(k==='see'){const p=pv(b.dataset.p);if(!p)return;chipClose();sel={k:'prov',id:p.id};tab='info';centerOn(midW(p));if(PC.on)QC.open=true;refresh();}
   else if(k==='shrine')guard('ssshr',()=>{const r=call('ssShrine',b.dataset.k);if(r&&r.ok){sfx('draft');toast('사당을 짓기 시작했습니다',[],'','info');}else toast(r&&r.why||'지을 수 없습니다',[],'','warn');refresh();},'[data-ss="shrine"]');
