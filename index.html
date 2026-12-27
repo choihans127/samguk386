@@ -1020,6 +1020,10 @@ body.sscine #busy{visibility:hidden}
 @keyframes ssRing{from{opacity:.95;transform:scale(.08)}to{opacity:0;transform:scale(1)}}
 @keyframes ssTag{0%{opacity:0}14%,82%{opacity:1}100%{opacity:0}}
 
+/* [HOME] 사당이 없어 가호가 꺼진 상태 */
+[data-chip="ss"].off img{filter:grayscale(.85) brightness(.75)}
+.ssh.off img{filter:grayscale(.85) brightness(.75)}.ssh.off .h{color:#b9b2a2}
+
 </style>
 </head>
 <body>
@@ -7215,8 +7219,9 @@ const SASIN={
  b:{dragon:{food:.08,navyF:.10},tiger:{field:.07,cav:.05},bird:{siege:.10,supply:-.15},turtle:{def:.10}},
  s:{dragon:{food:.08,navyF:.15},tiger:{field:.10,cav:.08},bird:{siege:.15,supply:-.25},turtle:{def:.14,supply:-.30}},
  se:{dragon:0,bird:1,tiger:2,turtle:3},same:.5, // 수호신과 같은 사당은 +0.5배(합 1.5배)
- land:{dragon:['S8','S9','S8b'],tiger:['B2','B9','K9'],bird:['G5','B12b','B11b'],turtle:['K13d','K13','K14']},landV:2, // [LAND2] 한반도 기준 십자: 동 실직·서 당성·남 고자·북 갑산
- shrine:{food:900,iron:40,turns:6,ai:.2},
+ land:{dragon:['N9f','N7b','N7'],tiger:['L8','L8b','L7b'],bird:['G5','B12b','B11b'],turtle:['X10b','N8','N4']},landV:3, // [LAND3] 국내성을 가운데 둔 큰 십자: 동 정리·서 비사성·남 고자·북 눈강 하류
+ shrine:{food:900,iron:40,turns:6,ai:.2,pop:10000},
+ home:{food:900,iron:40,turns:6,ai:.35,pop:30000}, // [HOME] 도읍의 수호신 사당: 서야 가호와 강림이 켜진다
  yellow:{k:.25,turns:3,need:4},
  first:20,cool:40,reach:3,
  dragon:{army:.16,cap:9000,gar:.12,navy:.35,sk:2},tiger:{army:.28,cap:14000,sk:2},bird:{gar:.45,wall:1,step:1,army:.08},turtle:{turns:3,loss:.08},
@@ -7233,11 +7238,12 @@ const ssOn=()=>!!(G&&G.sasin);
 // 자체 난수(기본 난수 G.rs를 건드리지 않는다)
 function ssR(){const S=G.sasin;S.seed=(Math.imul(S.seed|0,1664525)+1013904223)|0;let t=S.seed>>>0;t=Math.imul(t^t>>>15,2246822507);t^=t>>>13;return(t>>>0)/4294967296;}
 const ssBump=()=>{const S=G.sasin;S.n=(S.n||0)+1;G._mfK=(G._mfK||0)+1;};
+const ssAct=f=>{const h=G.sasin.hs&&G.sasin.hs[f];return!!(h&&h.done);}; // [HOME]
 const ssLandOf=p=>{const S=G.sasin;if(!S||!p)return null;for(const k of SS4)if(S.land[k]===p.id)return k;return null;};
 /* ---------- 가호 표: 턴이나 사당·황룡이 바뀔 때만 다시 만든다 ---------- */
 const _SST={g:null,t:-1,n:-1,o:-1,m:null};
 function ssTab(){const S=G.sasin;if(_SST.g===G&&_SST.t===G.turn&&_SST.n===S.n&&_SST.o===(G._ov||0))return _SST.m;const m={},se=season(),add=(f,k,w)=>{const T=(SASIN.se[k]===se?SASIN.s:SASIN.b)[k],o=m[f]||(m[f]={});for(const q in T)o[q]=(o[q]||0)+T[q]*w;};
-  for(const f in S.g)add(f,S.g[f],1);
+  for(const f in S.g)if(ssAct(f))add(f,S.g[f],1);
   for(const k of SS4){const h=S.sh[k];if(!h||!h.done)continue;const o=pv(S.land[k]).own;if(isState(o))add(o,k,S.g[o]===k?SASIN.same:1);}
   for(const f in S.yu)if(S.yu[f]>G.turn){const o=m[f]||(m[f]={}),y=SASIN.yellow.k;for(const q of['field','siege','def','hold'])o[q]=(o[q]||0)+y;}
   _SST.g=G;_SST.t=G.turn;_SST.n=S.n;_SST.o=G._ov||0;return _SST.m=m;}
@@ -7255,14 +7261,14 @@ function ssDirGod(f){const c=capOf(f),P0=c?pv(c):ownedProvs(f)[0];if(!P0)return 
   const dx=-sumF(C,q=>q.x)/C.length,dy=-sumF(C,q=>q.y)/C.length,h=dx>0?'dragon':'tiger',v=dy>0?'turtle':'bird',ax=Math.abs(dx),ay=Math.abs(dy);if(Math.max(ax,ay)<.3)return SS4[Math.floor(ssR()*4)];
   if(ax>ay*1.35)return h;if(ay>ax*1.35)return v;return ssR()<.5?h:v;}
 function ssAssign(){const S=G.sasin;for(const F of living())if(!S.g[F.id]&&!EDGE[F.id]&&!F.offmapOnly){S.g[F.id]=ssDirGod(F.id);S.rd[F.id]=Math.max(SASIN.first,G.turn+8);ssBump();}}
-function ssInit(o){o=typeof o==='object'&&o?o:{};G.sasin={v:1,seed:((G.seed0|0)^0x5a51f17)|0,g:{},land:{},sh:{},rd:{},yu:{},yd:{},fz:{},sk:{},hd:{},bs:[],nb:0,nk:null,n:1,ev:[]};const S=G.sasin;for(let i=0;i<4;i++)ssR();
+function ssInit(o){o=typeof o==='object'&&o?o:{};G.sasin={v:1,seed:((G.seed0|0)^0x5a51f17)|0,g:{},land:{},sh:{},hs:{},rd:{},yu:{},yd:{},fz:{},sk:{},hd:{},bs:[],nb:0,nk:null,n:1,ev:[]};const S=G.sasin;for(let i=0;i<4;i++)ssR();
   for(const k of SS4)S.land[k]=SASIN.land[k].find(id=>pv(id)&&pv(id).pass)||SASIN.land[k][0];S.lv=SASIN.landV;
   if(G.me){S.g[G.me]=SS4.includes(o.god)?o.god:'dragon';S.rd[G.me]=SASIN.first;}
   ssAssign();for(const f in S.g)S.rd[f]=SASIN.first;S.nb=SASIN.beast.first+Math.floor(ssR()*SASIN.beast.var);S.nk=SSE[Math.floor(ssR()*4)];return G;}
 {const _ng=newGame;newGame=function(me,seed,opts){const r=_ng.apply(this,arguments);if(G&&opts&&typeof opts==='object'&&opts.sasin)ssInit(opts.sasin);return r;};}
 // 불러온 판: 빠진 칸만 채운다(사신수 없는 저장은 그대로 꺼짐)
-function ssFix(){const S=G&&G.sasin;if(!S)return;if(typeof S!=='object'||!S.g||!S.land){delete G.sasin;return;}for(const k of['sh','rd','yu','yd','fz','sk','hd'])if(!S[k]||typeof S[k]!=='object')S[k]={};if(!Array.isArray(S.bs))S.bs=[];if(!Array.isArray(S.ev))S.ev=[];if(typeof S.nb!=='number')S.nb=G.turn+SASIN.beast.gap;S.n=(S.n||0)+1;
-  if((S.lv||1)<SASIN.landV){for(const k of SS4)if(!S.sh[k]){const n=SASIN.land[k].find(id=>pv(id)&&pv(id).pass);if(n)S.land[k]=n;}S.lv=SASIN.landV;}for(const k of SS4)if(!pv(S.land[k]))S.land[k]=SASIN.land[k].find(id=>pv(id)&&pv(id).pass);S.bs=S.bs.filter(b=>b&&SSE.includes(b.k)&&pv(b.prov));}
+function ssFix(){const S=G&&G.sasin;if(!S)return;if(typeof S!=='object'||!S.g||!S.land){delete G.sasin;return;}for(const k of['sh','hs','rd','yu','yd','fz','sk','hd'])if(!S[k]||typeof S[k]!=='object')S[k]={};if(!Array.isArray(S.bs))S.bs=[];if(!Array.isArray(S.ev))S.ev=[];if(typeof S.nb!=='number')S.nb=G.turn+SASIN.beast.gap;S.n=(S.n||0)+1;
+  if((S.lv||1)<SASIN.landV){for(const k of SS4){const n=SASIN.land[k].find(id=>pv(id)&&pv(id).pass);if(!n||n===S.land[k])continue;const h=S.sh[k],F=h&&G.facs[h.of];if(F&&F.alive){F.food+=SASIN.shrine.food;F.iron=(F.iron||0)+SASIN.shrine.iron;if(h.of===G.me)log(SSN[k]+'의 땅이 '+pv(n).name+'(으)로 옮겨졌다. 옛 사당 값(식량 '+SASIN.shrine.food+', 철 '+SASIN.shrine.iron+')을 돌려받았다.');}delete S.sh[k];S.land[k]=n;}S.lv=SASIN.landV;}for(const k of SS4)if(!pv(S.land[k]))S.land[k]=SASIN.land[k].find(id=>pv(id)&&pv(id).pass);S.bs=S.bs.filter(b=>b&&SSE.includes(b.k)&&pv(b.prov));}
 {const _lo=loadObj;loadObj=function(o){const r=_lo.apply(this,arguments);if(r===true)ssFix();SS_CINE=null;return r;};}
 /* ---------- 알림 ---------- */
 function ssSay(t,prov,fs,kind){t=txtFix(josa(t));const S=G.sasin,me=G.me,mine=!me||fs.includes(me)||(prov&&pv(prov).own===me),near=mine||fs.some(f=>(G._nb||[]).includes(f));if(near||kind==='beast')log(t);else G.lastLog=t;
@@ -7273,7 +7279,15 @@ function ssCineAdd(o){if(!G.me||SS_CINE||!o.force&&!ssSeen(o.prov))return;SS_CIN
 function ssCineTake(){const c=SS_CINE;SS_CINE=null;return c;}
 /* ---------- 사당 ---------- */
 function ssShrineCan(f,k){const S=G.sasin,p=S&&pv(S.land[k]),F=G.facs[f];if(!p||!F||p.own!==f)return{ok:false,why:'내 땅이 아니다'};const h=S.sh[k];if(h&&h.done)return{ok:false,why:'사당이 있다'};if(h&&h.of===f)return{ok:false,why:h.left+'턴 뒤 완성'};
-  const c=SASIN.shrine;if(F.food<c.food)return{ok:false,why:'식량이 모자라다'};if(F.iron<c.iron)return{ok:false,why:'철이 모자라다'};return{ok:true,why:''};}
+  const c=SASIN.shrine;if((p.pop||0)<c.pop)return{ok:false,why:'이 땅 인구 '+fmt(c.pop)+' 이상(지금 '+fmt(p.pop||0)+')'};if(F.food<c.food)return{ok:false,why:'식량이 모자라다'};if(F.iron<c.iron)return{ok:false,why:'철이 모자라다'};return{ok:true,why:''};}
+/* [HOME] 도읍의 수호신 사당 */
+function ssHomeCan(f){const S=G.sasin,F=G.facs[f],c=SASIN.home,cap=F&&capOf(f),p=cap&&pv(cap);if(!S.g[f])return{ok:false,why:'수호신이 없다'};if(!p||p.own!==f)return{ok:false,why:'도읍이 없다'};const h=S.hs[f];if(h&&h.done)return{ok:false,why:'사당이 있다',done:true};if(h)return{ok:false,why:h.left+'턴 뒤 완성',left:h.left};
+  if((p.pop||0)<c.pop)return{ok:false,why:'도읍 인구 '+fmt(c.pop)+' 이상(지금 '+fmt(p.pop||0)+')'};if(F.food<c.food)return{ok:false,why:'식량이 모자라다'};if((F.iron||0)<c.iron)return{ok:false,why:'철이 모자라다'};return{ok:true,why:''};}
+function ssHomeGo(f){const S=G.sasin,c=SASIN.home,p=pv(capOf(f));G.facs[f].food-=c.food;G.facs[f].iron-=c.iron;S.hs[f]={prov:p.id,left:c.turns,done:false,t:G.turn};ssBump();ssSay(facName(f)+'이(가) 도읍 '+p.name+'에 '+SSN[S.g[f]]+'의 사당을 짓기 시작했다.',p.id,[f]);}
+function ssHome(){const f=G.me,q=ssOn()&&f?ssHomeCan(f):{ok:false,why:'사신수가 꺼진 판'};if(!q.ok)return q;ssHomeGo(f);return{ok:true,why:'',text:G.lastLog};}
+function ssHomeTick(){const S=G.sasin;for(const f in S.hs){const h=S.hs[f],F=G.facs[f];if(!F||!F.alive||capOf(f)!==h.prov||pv(h.prov).own!==f){const d=h.done;delete S.hs[f];ssBump();if(d&&F&&F.alive)ssSay(facName(f)+'의 '+SSN[S.g[f]]+' 사당이 무너졌다. 새 도읍에 다시 지어야 가호가 돌아온다.',h.prov,[f]);continue;}
+    if(!h.done&&--h.left<=0){h.done=true;h.left=0;S.rd[f]=Math.max(S.rd[f]||0,G.turn);ssBump();ssSay(facName(f)+'의 도읍에 '+SSN[S.g[f]]+'의 사당이 섰다. 가호가 내리고 강림을 부를 수 있다.',h.prov,[f]);}}
+  for(const F of living()){const f=F.id;if(f===G.me||!S.g[f]||S.hs[f]||F.kind==='invader')continue;if(F.food>SASIN.home.food+upkeepOf(f)*3&&ssHomeCan(f).ok&&ssR()<SASIN.home.ai)ssHomeGo(f);}}
 function ssShrine(k){const f=G.me,q=ssOn()?ssShrineCan(f,k):{ok:false,why:'사신수가 꺼진 판'};if(!q.ok)return q;ssShrineGo(f,k);return{ok:true,why:'',text:G.lastLog};}
 function ssShrineGo(f,k){const S=G.sasin,c=SASIN.shrine,p=pv(S.land[k]);G.facs[f].food-=c.food;G.facs[f].iron-=c.iron;S.sh[k]={of:f,left:c.turns,done:false,t:G.turn};ssBump();ssSay(facName(f)+'이(가) '+p.name+'에 '+SSN[k]+'의 사당을 짓기 시작했다.',p.id,[f]);}
 /* ---------- 황룡 ---------- */
@@ -7281,7 +7295,7 @@ function ssYellowCan(f){const S=G.sasin,n=SS4.filter(k=>S.sh[k]&&S.sh[k].done&&p
 function ssYellowGo(f){const S=G.sasin;S.yd[f]=G.turn;S.yu[f]=G.turn+SASIN.yellow.turns;ssBump();const t=ssSay('황룡이 '+facName(f)+'에 내려왔다. '+SASIN.yellow.turns+'턴 동안 모든 군대와 성의 힘이 '+Math.round(SASIN.yellow.k*100)+'% 오른다.',capOf(f),[f]);return{ok:true,k:'yellow',f,prov:capOf(f),text:t};}
 /* ---------- 강림 ---------- */
 const ssLeft=f=>Math.max(0,(G.sasin.rd[f]!=null?G.sasin.rd[f]:G.turn+SASIN.cool)-G.turn);
-const ssReady=f=>!!G.sasin.g[f]&&!prep()&&ssLeft(f)===0;
+const ssReady=f=>!!G.sasin.g[f]&&ssAct(f)&&!prep()&&ssLeft(f)===0;
 // 내 땅이나 내 군대에서 세 칸 안
 function ssReach(f){const d={},q=[];for(const p of G.provs)if(p.own===f){d[p.id]=0;q.push(p.id);}for(const a of G.armies)if(a.own===f&&!a.sail&&!a.gone&&!(a.prov in d)&&PIX[a.prov]!=null){d[a.prov]=0;q.push(a.prov);}
   for(let h=0;h<q.length;h++){const c=q[h];if(d[c]>=SASIN.reach)continue;for(const n of nbrId(c))if(!(n in d)){d[n]=d[c]+1;q.push(n);}}return d;}
@@ -7334,7 +7348,7 @@ function ssBeastTick(){const S=G.sasin,B=SASIN.beast;for(const b of S.bs){if(b.u
     else if(b.k==='qiongqi'){let n=0;for(const a of G.armies)if(a.prov===p.id&&!a.sail){const l=ssLose(a,B.qiongqi.army,'칼바람');if(a.own===G.me)n+=l;}const m=mainF(p);if(m){const g=Math.round(m.gar*B.qiongqi.gar);m.gar-=g;if(m.own===G.me)n+=g;}if(n)log('궁기의 칼바람에 '+p.name+'에서 '+fmt(n)+'을(를) 잃었다.');}}
   const gone=S.bs.filter(b=>b.u<=G.turn);if(gone.length){S.bs=S.bs.filter(b=>b.u>G.turn);ssBump();for(const b of gone){const o=pv(b.prov).own,t=josa(SSN[b.k]+'이(가) '+pv(b.prov).name+'에서 물러갔다.');if(!G.me||o===G.me||ssSeen(b.prov)){log(t);news('event',t,b.prov,[o]);}}}}
 /* ---------- 턴 끝(턴 수가 오른 뒤) ---------- */
-function ssTick(){const S=G.sasin;ssAssign();const ids=new Set(G.armies.map(a=>a.id));for(const m of['sk','hd'])for(const id in S[m])if(!ids.has(id)||S[m][id]<G.turn)delete S[m][id];for(const id in S.fz)if(S.fz[id].u<=G.turn||!ft(id)||ft(id).own!==S.fz[id].f)delete S.fz[id];
+function ssTick(){const S=G.sasin;ssAssign();ssHomeTick();const ids=new Set(G.armies.map(a=>a.id));for(const m of['sk','hd'])for(const id in S[m])if(!ids.has(id)||S[m][id]<G.turn)delete S[m][id];for(const id in S.fz)if(S.fz[id].u<=G.turn||!ft(id)||ft(id).own!==S.fz[id].f)delete S.fz[id];
   for(const k of SS4){const h=S.sh[k],p=pv(S.land[k]);
     if(h&&!h.done){if(p.own!==h.of){delete S.sh[k];ssBump();}else if(--h.left<=0){h.done=true;h.left=0;ssBump();ssSay(p.name+'에 '+SSN[k]+'의 사당이 섰다. '+facName(p.own)+'에 '+SSN[k]+'의 가호가 내린다.',p.id,[p.own]);}}
     else if(h&&h.done&&h.of!==p.own){const was=h.of;h.of=p.own;ssBump();if(isState(p.own))ssSay(SSN[k]+'의 사당이 '+facName(p.own)+'에 넘어갔다.',p.id,[p.own,was]);}
@@ -7347,7 +7361,8 @@ let SS_ERR=0; // 시험용
 const SSEFF={food:'수확',navyF:'수군 전투',field:'야전',cav:'기병',siege:'공성',supply:'보급 손실',def:'성 수비'};
 function ssEffTxt(k,mul,se){const T=(se==null?SASIN.b:SASIN.se[k]===se?SASIN.s:SASIN.b)[k];return Object.keys(T).filter(q=>SSEFF[q]).map(q=>SSEFF[q]+' '+(T[q]<0?'−':'+')+Math.round(Math.abs(T[q])*(mul||1)*100)+'%').join(' · ');}
 function ssInfo(f){if(!ssOn())return null;f=f||G.me;const S=G.sasin,k=S.g[f]||null,se=season();
-  return{f,k,name:k&&SSN[k],skill:k&&SSK[k],eff:k?ssEffTxt(k,1,se):'',strong:k?SASIN.se[k]===se:false,ready:!!k&&ssReady(f),left:k?Math.max(ssLeft(f),prep()?PREP-G.turn:0):0,yellow:{...ssYellowCan(f),until:S.yu[f]>G.turn?S.yu[f]-G.turn:0},
+  const hh=S.hs[f]||null,hp=capOf(f)&&pv(capOf(f));
+  return{f,k,act:!!k&&ssAct(f),home:{done:!!(hh&&hh.done),left:hh&&!hh.done?hh.left:0,can:k?ssHomeCan(f):{ok:false,why:''},pname:hp?hp.name:'',cost:SASIN.home},name:k&&SSN[k],skill:k&&SSK[k],eff:k?ssEffTxt(k,1,se):'',strong:k?SASIN.se[k]===se:false,ready:!!k&&ssReady(f),left:k?Math.max(ssLeft(f),prep()?PREP-G.turn:0):0,yellow:{...ssYellowCan(f),until:S.yu[f]>G.turn?S.yu[f]-G.turn:0},
     lands:SS4.map(q=>{const p=pv(S.land[q]),h=S.sh[q]||null,mine=p.own===f;return{k:q,prov:p.id,pname:p.name,own:p.own,mine,done:!!(h&&h.done),left:h&&!h.done?h.left:0,eff:ssEffTxt(q,q===k?SASIN.same:1,se),can:mine?ssShrineCan(f,q):null};}),
     beasts:S.bs.filter(b=>b.u>G.turn).map(b=>({k:b.k,name:SSN[b.k],skill:SSK[b.k],prov:b.prov,pname:pv(b.prov).name,left:b.u-G.turn,own:pv(b.prov).own})),cost:SASIN.shrine};}
 // 지도 문양 자료
@@ -9289,22 +9304,24 @@ function fire(r){if(!r||!r.ok){toast(r&&r.why||'할 수 없습니다',[],'','war
 // 지도 누르기를 가로챈다
 function tapMap(x,y){if(!MODE)return false;let b=null,bd=34;for(const t of MODE.L){const q=tgS(t);if(!q)continue;const d=Math.hypot(q[0]-x,q[1]-y);if(d<bd){bd=d;b=t;}}if(!b){const p=provAt(x,y);if(p)b=MODE.L.find(t=>t.prov===p.id)||null;}if(b)pickT(b);return true;}
 /* ---------- 상단 칩과 창 ---------- */
-function chip(){if(!on())return'';const I=ssInfo();if(!I||!I.k)return'';preload();const rd=I.ready||I.yellow.ok;return'<button data-chip="ss" class="ss'+(rd?' rd':'')+'" aria-label="'+I.name+(I.ready?' 강림할 수 있음':' '+I.left+'턴 뒤')+'" aria-expanded="'+(CHP.open==='ss')+'">'+img(I.k)+(I.ready?'<b>강림</b>':I.left+'턴')+'</button>';}
-function pop(){const I=ssInfo();if(!I)return'';const Y=I.yellow;let h='<div class="ssh">'+img(I.k,'big')+'<div><b class="h">'+I.name+'의 가호</b><small>'+esc(I.eff)+(I.strong?' <em>제철</em>':'')+'</small></div></div>';
-  h+='<button class="ssgo" data-ss="cast"'+(I.ready?'':' disabled')+' style="--c0:'+COL[I.k][0]+'"><b>'+I.skill+'</b><small>'+(I.ready?castTxt(I.k):I.left+'턴 뒤')+'</small></button>';
+function chip(){if(!on())return'';const I=ssInfo();if(!I||!I.k)return'';preload();const rd=I.ready||I.yellow.ok;const hb=!I.act&&I.home.can.ok;return'<button data-chip="ss" class="ss'+(rd||hb?' rd':'')+(I.act?'':' off')+'" aria-label="'+I.name+(!I.act?' 사당 없음':I.ready?' 강림할 수 있음':' '+I.left+'턴 뒤')+'" aria-expanded="'+(CHP.open==='ss')+'">'+img(I.k)+(!I.act?(I.home.left?'사당 '+I.home.left+'턴':hb?'<b>사당</b>':'사당 없음'):I.ready?'<b>강림</b>':I.left+'턴')+'</button>';}
+function pop(){const I=ssInfo();if(!I)return'';const Y=I.yellow;const H=I.home;let h='<div class="ssh'+(I.act?'':' off')+'">'+img(I.k,'big')+'<div><b class="h">'+I.name+'의 가호'+(I.act?'':' · 꺼짐')+'</b><small>'+esc(I.eff)+(I.strong&&I.act?' <em>제철</em>':'')+'</small></div></div>';
+  if(!I.act)h+='<button class="ssgo" data-ss="home"'+(H.can.ok?'':' disabled')+' style="--c0:'+COL[I.k][0]+'"><b>'+(H.left?'사당 짓는 중 · '+H.left+'턴':'도읍에 '+I.name+' 사당 짓기')+'</b><small>'+(H.left?'다 지으면 가호와 강림이 켜진다':'식량 '+num(H.cost.food)+' · 철 '+H.cost.iron+' · '+H.cost.turns+'턴 · 도읍 인구 '+fmt(H.cost.pop)+' 이상'+(H.can.ok?'':' — '+esc(H.can.why)))+'</small></button>';
+  h+='<button class="ssgo" data-ss="cast"'+(I.ready?'':' disabled')+' style="--c0:'+COL[I.k][0]+'"><b>'+I.skill+'</b><small>'+(!I.act?'도읍에 사당이 서야 부를 수 있다':I.ready?castTxt(I.k):I.left+'턴 뒤')+'</small></button>';
   if(Y.until)h+='<div class="ssy">'+img('yellow')+'황룡이 지킨다 · '+Y.until+'턴 남음</div>';else if(!Y.used)h+='<button class="ssgo" data-ss="yellow"'+(Y.ok?'':' disabled')+' style="--c0:'+COL.yellow[0]+'"><b>황룡 강림</b><small>'+(Y.ok?'3턴 동안 모든 군대·성 +25% · 한 번뿐':'네 땅의 사당 '+Y.n+'/4')+'</small></button>';
-  h+='<div class="lbl">사신의 땅</div>'+I.lands.map(l=>'<div class="ssl"><button data-ss="see" data-p="'+esc(l.prov)+'">'+img(l.k)+'<span><b>'+esc(l.pname)+'</b><small>'+esc(l.own==='none'?'주인 없음':nameOf(l.own))+(l.done?' · 사당':l.left?' · 사당 '+l.left+'턴':'')+'<br>'+esc(l.eff)+'</small></span></button>'+(l.mine&&!l.done&&!l.left?'<button class="sb" data-ss="shrine" data-k="'+l.k+'"'+(l.can&&l.can.ok?'':' disabled')+'>사당 짓기<small>식량 '+num(I.cost.food)+' · 철 '+I.cost.iron+' · '+I.cost.turns+'턴</small></button>':'')+'</div>').join('');
+  h+='<div class="lbl">사신의 땅</div>'+I.lands.map(l=>'<div class="ssl"><button data-ss="see" data-p="'+esc(l.prov)+'">'+img(l.k)+'<span><b>'+esc(l.pname)+'</b><small>'+esc(l.own==='none'?'주인 없음':nameOf(l.own))+(l.done?' · 사당':l.left?' · 사당 '+l.left+'턴':'')+'<br>'+esc(l.eff)+'</small></span></button>'+(l.mine&&!l.done&&!l.left?'<button class="sb" data-ss="shrine" data-k="'+l.k+'"'+(l.can&&l.can.ok?'':' disabled')+'>사당 짓기<small>식량 '+num(I.cost.food)+' · 철 '+I.cost.iron+' · '+I.cost.turns+'턴'+(l.can&&!l.can.ok?' — '+esc(l.can.why):'')+'</small></button>':'')+'</div>').join('');
   if(I.beasts.length)h+='<div class="lbl">흉수</div>'+I.beasts.map(b=>'<div class="ssl ev"><button data-ss="see" data-p="'+esc(b.prov)+'">'+img(b.k)+'<span><b>'+b.name+' · '+esc(b.pname)+'</b><small>'+b.skill+' · '+b.left+'턴 뒤 물러감</small></span></button></div>').join('');return h;}
 const castTxt=k=>({dragon:'적 지방의 군대와 함대를 친다',tiger:'적 군대 하나를 찢는다',bird:'내가 포위한 성을 태운다',turtle:'내 성 하나를 3턴 동안 지킨다'})[k];
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-ss]');if(!b||b.disabled||!on())return;e.stopPropagation();const k=b.dataset.ss;
   if(k==='cast')modeOn();else if(k==='see'){const p=pv(b.dataset.p);if(!p)return;chipClose();sel={k:'prov',id:p.id};tab='info';centerOn(midW(p));if(PC.on)QC.open=true;refresh();}
   else if(k==='shrine')guard('ssshr',()=>{const r=call('ssShrine',b.dataset.k);if(r&&r.ok){sfx('draft');toast('사당을 짓기 시작했습니다',[],'','info');}else toast(r&&r.why||'지을 수 없습니다',[],'','warn');refresh();},'[data-ss="shrine"]');
+  else if(k==='home')guard('sshome',()=>{const r=call('ssHome');if(r&&r.ok){sfx('draft');toast('도읍에 사당을 짓기 시작했습니다',[],'다 지으면 가호와 강림이 켜집니다.','info');}else toast(r&&r.why||'지을 수 없습니다',[],'','warn');refresh();},'[data-ss="home"]');
   else if(k==='yellow')confirmBox('황룡을 부를까요?','3턴 동안 모든 군대와 성의 힘이 25% 오릅니다. 이 판에 한 번뿐입니다.','부르기',()=>{chipClose();fire(call('ssYellow'));});},true);
 /* ---------- 정보 패널에 덧붙이는 줄 ---------- */
 function provH(id){if(!on())return'';const S=G.sasin;let h='';const I=ssInfo(me()||Object.keys(S.g)[0]);if(!I)return'';const l=I.lands.find(q=>q.prov===id);
   if(l)h+='<div class="sscard" style="--c0:'+COL[l.k][0]+'">'+img(l.k,'big')+'<div><b>'+SSN[l.k]+'의 땅</b><small>'+(l.done?'사당 · '+esc(nameOf(l.own))+'에 가호':l.left?'사당 짓는 중 · '+l.left+'턴':'사당을 지으면 나라 전체에 가호')+'<br>'+esc(l.eff)+'</small></div></div>'+(me()&&l.mine&&!l.done&&!l.left?'<button class="act good" data-ss="shrine" data-k="'+l.k+'"'+(l.can&&l.can.ok?'':' disabled')+'>'+SSN[l.k]+'의 사당 짓기<small>식량 '+num(I.cost.food)+' · 철 '+I.cost.iron+' · '+I.cost.turns+'턴'+(l.can&&!l.can.ok?' · '+esc(l.can.why):'')+'</small></button>':'');
   for(const b of I.beasts)if(b.prov===id)h+='<div class="sscard ev" style="--c0:'+COL[b.k][0]+'">'+img(b.k,'big')+'<div><b>'+b.name+' — '+b.skill+'</b><small>'+({taotie:'이곳과 둘레의 식량을 먹어 치운다',hundun:'이곳의 군대가 움직이지 못한다',qiongqi:'이곳의 군대와 수비대가 턴마다 줄어든다',taowu:'이곳 성의 수비가 40% 떨어진다'})[b.k]+' · '+b.left+'턴 뒤 물러감</small></div></div>';return h;}
-const armyH=a=>{if(!on())return'';const L=ssArmyFx(a),g=ssGen(a.gen);return(g?row('문양','<span class="ssg">'+img(g)+SSN[g]+' · '+SSGT[g]+'</span>'):'')+(L.length?row('사신수',L.map(esc).join(' · ')):'');},fortH=f=>{if(!on())return'';const L=ssFortFx(f);return L.length?row('사신수',L.map(esc).join(' · ')):'';},genB=a=>{const g=on()&&a&&ssGen(a.gen);return g?img(g,'gb'):'';},facH=()=>{const I=on()&&ssInfo();return I&&I.k?row('수호신','<span class="ssg">'+img(I.k)+I.name+' · '+esc(I.eff)+'</span>'):'';};
+const armyH=a=>{if(!on())return'';const L=ssArmyFx(a),g=ssGen(a.gen);return(g?row('문양','<span class="ssg">'+img(g)+SSN[g]+' · '+SSGT[g]+'</span>'):'')+(L.length?row('사신수',L.map(esc).join(' · ')):'');},fortH=f=>{if(!on())return'';const L=ssFortFx(f);return L.length?row('사신수',L.map(esc).join(' · ')):'';},genB=a=>{const g=on()&&a&&ssGen(a.gen);return g?img(g,'gb'):'';},facH=()=>{const I=on()&&ssInfo();return I&&I.k?row('수호신','<span class="ssg">'+img(I.k)+I.name+' · '+(I.act?esc(I.eff):'도읍에 사당을 지어야 켜진다')+'</span>'):'';};
 /* ---------- 새 판: 수호신 고르기 ---------- */
 let GOD=null;const want=()=>{const c=$('opt-sasin');return!!(c&&c.checked);},opt=()=>{const g=GOD;GOD=null;return want()?{sasin:{god:g}}:{};};
 function choose(fid,go){if(!want()){go();return;}const old=$('ssgod');if(old)old.remove();const el=document.createElement('div');el.id='ssgod';el.className='ov on';el.innerHTML='<div class="box"><div class="gh"><h1>'+esc(nameOf(fid))+'의 수호신</h1><button data-g="x" aria-label="뒤로">✕</button></div><div class="gg">'+SS4.map(k=>'<button data-g="'+k+'" style="--c0:'+COL[k][0]+';--c1:'+COL[k][1]+'">'+img(k,'hug')+'<b>'+SSN[k]+' <i>'+HAN[k]+'</i></b><small>'+esc(ssEffTxt(k))+'</small><small class="sk">'+SSK[k]+'</small></button>').join('')+'</div></div>';document.body.appendChild(el);
