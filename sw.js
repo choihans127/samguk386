@@ -1,5 +1,5 @@
 // 삼국 386 오프라인 실행용. 판 번호가 바뀌면 새 파일을 받아 두고 다음에 열 때 새 판이 뜬다
-const V='s386-927ea0f055',M='sasin-47e06efa',CORE=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+const V='s386-20a28bf052',M='sasin-0adea84f',CORE=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V&&k!==M).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 // 사신수 영상·그림(sasin/): 처음 쓸 때 통째로 받아 저장. 영상은 조각(Range)으로 달라고 하므로 저장한 것에서 잘라 206으로 준다
