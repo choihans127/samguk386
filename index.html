@@ -1508,7 +1508,7 @@ function josaJong(str,off){let i=off;for(let k=0;k<6&&i>=0;k++){const c=str[i];
 function josa(t){if(t==null)return'';return String(t).replace(/(이\(가\)|을\(를\)|과\(와\)|은\(는\)|\(으\)로|와\(과\)|를\(을\)|가\(이\)|는\(은\)|\(이\)라)/g,(m,j,off,str)=>{if(off<=0)return m;const jong=josaJong(str,off-1),has=jong>0;
   const r=j==='이(가)'||j==='가(이)'?(has?'이':'가'):j==='을(를)'||j==='를(을)'?(has?'을':'를'):j==='과(와)'||j==='와(과)'?(has?'과':'와'):j==='은(는)'||j==='는(은)'?(has?'은':'는'):j==='(이)라'?(has?'이라':'라'):(has&&jong!==8?'으로':'로');return r;});}
 const josaFix=josa;
-function qpush(o){if(o&&o.text)o.text=josa(o.text);if(o&&o.t==null)o.t=G.turn;G.q.push(o);}
+function qpush(o){if(o&&o.text)o.text+=backHint(o);/*[BACK]*/if(o&&o.text)o.text=josa(o.text);if(o&&o.t==null)o.t=G.turn;G.q.push(o);}
 function log(t){t=txtFix(josa(t));G.lastLog=t;const e={d:dateStr(),t};G.log.unshift(e);if(G.log.length>300)G.log.pop();if(G.tl)G.tl.push(t);}
 function fxp(o){if(o.text)o.text=txtFix(josa(o.text));G.fx.push(o);if(G.fx.length>200)G.fx.shift();if(G.news)newsFromFx(o);}
 const tot=a=>{let s=0;for(let i=0;i<UK.length;i++)s+=a[UK[i]]||0;return s;};
@@ -2179,11 +2179,12 @@ const Q_STALE=4,PEACE_ASKS=3; // 답 없는 강화 제안은 4턴 뒤 새로 낸
 const TRUCE=20; // [DIP2] 강화 뒤 20턴(5년) 동안 선전포고 불가(2026-12-28 사용자 결정, 전에는 8턴). r.truce = 선전포고를 못 하는 마지막 턴
 // truceLeft(a,b) -> 남은 휴전 턴 수(없으면 0)
 function truceLeft(a,b){const r=relOf(a,b);if(!r||r.treaty==='war'||r.truce==null)return 0;return Math.max(0,r.truce-G.turn+1);}
-function makePeace(a,x,quiet){const r=relOf(a,x);if(!r||r.treaty!=='war')return'';r.lead=null;if(!quiet)CR('peace',{a,b:x});r.treaty='none';r.wd=null;r.t=Math.max(r.t,25);r.war=0;r.pask=0;r.truce=G.turn+TRUCE-1;
+function makePeace(a,x,quiet){const r=relOf(a,x);if(!r||r.treaty!=='war')return'';const t0=pcWarT(a,x);r.lead=null;r.treaty='none';r.wd=null;r.t=Math.max(r.t,25);r.war=0;r.pask=0;r.truce=G.turn+TRUCE-1;
   for(const ar of G.armies){if((ar.own===a&&pv(ar.prov).own===x)||(ar.own===x&&pv(ar.prov).own===a)){const f=ar.siege&&ft(ar.siege);ar.siege=null;if(f&&!besiegers(f).length)f.siege=0;
     const d=retreatDest(ar)||capOf(ar.own);if(d)ar.prov=d;ar.from=null;}}
   for(const f of G.forts){if(f.own!==pv(f.prov).own&&(f.own===a||f.own===x)&&(pv(f.prov).own===a||pv(f.prov).own===x)&&f.prov&&pv(f.prov).main!==f.id){/* 부속성은 그대로 둔다 */}}
-  const txt=facName(a)+'과(와) '+facName(x)+'이(가) 강화했다.';log(txt);fxp({type:'diplo',text:txt,a,b:x});return txt;}
+  const bk=quiet?[]:peaceBack(a,x,t0);if(!quiet)CR('peace',{a,b:x,...(bk.length?{terms:backTerms(bk)}:{})}); // [BACK]
+  const txt=facName(a)+'과(와) '+facName(x)+'이(가) 강화했다.'+backText(bk);log(txt);fxp({type:'diplo',text:txt,a,b:x});backNews(bk,txt);return txt;}
 const isInvader=f=>G.facs[f]&&G.facs[f].kind==='invader';
 function signTreaty(a,x,kind){G._bw='조약';const r=relOf(a,x);if(!r||r.treaty==='war')return'';if((kind==='ally'||kind==='nonagg')&&(isInvader(a)||isInvader(x)))return'';r.treaty=kind;const t=facName(a)+'과(와) '+facName(x)+'이(가) '+(kind==='ally'?'동맹':'불가침')+'을 맺었다.';log(t);fxp({type:'diplo',text:t,a,b:x});return t;}
 function breakTreaty(a,x){G._bw='조약 파기';const r=relOf(a,x),was=r&&r.treaty;if(was!=='ally'&&was!=='nonagg'&&was!=='vassal')return'';const base=was==='ally'||was==='vassal'?15:10;
@@ -2703,10 +2704,10 @@ function expedition(a){if(!expBase(a))return'';const f=a.own,from=a.prov,b=expOd
   const win=pw>=.97?true:pw<=.03?false:rnd()<pw;G.stat=G.stat||{};G.stat.waExp=(G.stat.waExp||0)+1;let txt,la=sea,lb=0;
   if(win){la+=lose(a,tot(a)*.2);for(const e of H.arms)lb+=lose(e,tot(e)*.4);lb+=Math.round(WA_LEVY*.35);addMor(a,MOR.win);
     wsAdd(f,'wa',40,'exp');G.waSub={by:f,until:G.turn+40,t0:G.turn};G.raids=G.raids.filter(x=>x.by!=='wa');
-    const r=relOf(f,'wa');makePeace(f,'wa',true);if(r){r.truce=G.turn+40;r.annual={by:f,from:'wa',food:WA_TRIB,until:G.turn+20};}
+    const r=relOf(f,'wa'),t0=pcWarT(f,'wa'),w0=!!r&&r.treaty==='war';makePeace(f,'wa',true);const bk=w0?peaceBack('wa',f,t0):[];/*[BACK]*/if(r){r.truce=G.turn+40;r.annual={by:f,from:'wa',food:WA_TRIB,until:G.turn+20};}
     if(a.prov===WA_HOME){const d=G.facs[f]&&pv(from).pass&&friendlyTerr(f,pv(from).own)?from:capOf(f);if(d)a.prov=d;}a.from=null;a.exp=null;
     G.facs.wa.mods.push({n:'항복',field:-.15,left:40});
-    txt=a.n+'이(가) 쓰쿠시에 건너가 왜군을 깨뜨렸다. 왜왕이 항복해 10년 동안 침입하지 않고 5년 동안 해마다 식량 '+num(WA_TRIB)+'을(를) 바치기로 했다. 원정군은 돌아왔다. (아군 −'+fmt(la)+', 왜 −'+fmt(lb)+')';G.stat.waWin=(G.stat.waWin||0)+1;
+    txt=a.n+'이(가) 쓰쿠시에 건너가 왜군을 깨뜨렸다. 왜왕이 항복해 10년 동안 침입하지 않고 5년 동안 해마다 식량 '+num(WA_TRIB)+'을(를) 바치기로 했다.'+backText(bk)+' 원정군은 돌아왔다. (아군 −'+fmt(la)+', 왜 −'+fmt(lb)+')';G.stat.waWin=(G.stat.waWin||0)+1;
     CR('event',{f,fs:[f,'wa'],text:'바다를 건너 왜를 치니 왜왕이 항복하고 해마다 조공하기로 하였다.'});}
   else{la+=lose(a,tot(a)*.5);addMor(a,-MOR.lose*1.5);for(const e of H.arms)lb+=lose(e,tot(e)*.08);wsAdd('wa',f,15);
     const d=pv(from).pass&&friendlyTerr(f,pv(from).own)?from:null;if(d)a.prov=d;else{for(const u of UK)a[u]=0;}a.from=null;a.exp=null;
@@ -3062,11 +3063,11 @@ function termCost(w,l,T,M){M=M||termMenu(w,l);if(!M)return 1e9;let c=0;
   if((T.provs||[]).length>=M.keepOne)return 1e9;
   for(const it of M.items){const v=T[it.k];if(!v)continue;if(!it.ok)return 1e9;if(it.k==='food'||it.k==='iron'){if(v>it.max*it.unit)return 1e9;c+=Math.ceil(v/it.unit)*it.cost;}else if(it.k==='pop'){if(!POP_T[v])return 1e9;c+=POP_T[v];}else c+=it.cost;}
   return c;}
-function applyTerms(w,l,T){const r=relOf(w,l),W=G.facs[w],L=G.facs[l],parts=[];const ceded=new Set(T.provs||[]),annA=T.annual?T.annualAmt||termMenu0(w,l):0; // [AUDIT] 강화하기 전에 셈한다
+function applyTerms(w,l,T){const r=relOf(w,l),W=G.facs[w],L=G.facs[l],parts=[];const ceded=new Set(T.provs||[]),annA=T.annual?T.annualAmt||termMenu0(w,l):0,t0=pcWarT(w,l); // [AUDIT] 강화하기 전에 셈한다
   makePeace(w,l,true);
   for(const id of ceded){const p=pv(id);for(const a of G.armies.filter(a=>a.prov===id&&a.own===l)){const d=retreatDest(a)||capOf(l);if(d&&d!==id)a.prov=d;}
     const m=mainF(p);if(m&&m.own===l){m.own=w;m.gar=GAR0[m.tier]||m.gar;}takeProv(p,w);p.ceded=G.turn;parts.push(p.name);} // 할양지: 봉기를 막을 기본 수비대 + 10년 봉기 없음
-  if(parts.length)parts.splice(0,parts.length,parts.join('·')+' 할양');
+  if(parts.length)parts.splice(0,parts.length,parts.join('·')+' 할양');const bk=T.vassal?[]:peaceBack(l,w,t0); // [BACK] 넘겨받은 뒤의 모양으로 판정한다
   if(T.food){const v=Math.min(L.food,T.food);L.food-=v;W.food+=v;parts.push('식량 '+num(v));}
   if(T.iron){const v=Math.min(L.iron,T.iron);L.iron-=v;W.iron+=v;parts.push('철 '+num(v));}
   if(T.annual){r.annual={by:w,from:l,food:annA,until:G.turn+40};parts.push('조공(해마다 식량 '+num(r.annual.food)+', 10년)');}
@@ -3078,30 +3079,45 @@ function applyTerms(w,l,T){const r=relOf(w,l),W=G.facs[w],L=G.facs[l],parts=[];c
   if(T.oath){r.oath={lord:w,until:G.turn+80};bump(w,l,10);for(const c of living())if(c.id!==w&&c.id!==l&&relOf(c.id,w))bump(c.id,w,3);parts.push('신하 맹세');}
   if(T.vassal){L.vassalOf=w;r.treaty='vassal';parts.push('속국화');}
   G.stat=G.stat||{};G.stat.deals=(G.stat.deals||0)+1;if(parts.length)G.stat.termDeals=(G.stat.termDeals||0)+1;
-  {const tm=[];if(ceded.size)tm.push({k:'land',provs:[...ceded].map(id=>pv(id).name)});if(T.food||T.iron)tm.push({k:'gold',food:T.food||0,iron:T.iron||0});if(T.annual)tm.push({k:'tribute',years:10});if(T.pop)tm.push({k:'pop',n:T.pop});if(T.marriage)tm.push({k:'marriage'});if(T.hostage)tm.push({k:'hostage'});if(T.oath)tm.push({k:'oath'});if(T.vassal)tm.push({k:'vassal'});CR('peace',{a:w,b:l,win:w,terms:tm});}
-  const txt=parts.length?facName(l)+'이(가) '+facName(w)+'에 '+parts.join(', ')+'을(를) 내주고 강화했다.':facName(l)+'과(와) '+facName(w)+'이(가) 조건 없이 강화했다.';log(txt);fxp({type:'diplo',text:txt,a:w,b:l});return txt;}
+  {const tm=[];if(ceded.size)tm.push({k:'land',provs:[...ceded].map(id=>pv(id).name)});if(T.food||T.iron)tm.push({k:'gold',food:T.food||0,iron:T.iron||0});if(T.annual)tm.push({k:'tribute',years:10});if(T.pop)tm.push({k:'pop',n:T.pop});if(T.marriage)tm.push({k:'marriage'});if(T.hostage)tm.push({k:'hostage'});if(T.oath)tm.push({k:'oath'});if(T.vassal)tm.push({k:'vassal'});tm.push(...backTerms(bk));CR('peace',{a:w,b:l,win:w,terms:tm});}
+  const txt=(parts.length?facName(l)+'이(가) '+facName(w)+'에 '+parts.join(', ')+'을(를) 내주고 강화했다.':facName(l)+'과(와) '+facName(w)+'이(가) 조건 없이 강화했다.')+backText(bk);log(txt);fxp({type:'diplo',text:txt,a:w,b:l});backNews(bk,txt);return txt;}
 function conclude(a,b){const s=warScore(a,b),W=s>=0?a:b,L=s>=0?b:a;if(Math.abs(s)>=15){const T=aiTerms(W,L,Math.abs(s)*.9);return applyTerms(W,L,T);}return makePeace(a,b);}
 function termText(T,w,l){const o=[];if(!T)return'';if(T.provs&&T.provs.length)o.push(T.provs.map(id=>pv(id).name).join('·')+' 할양');if(T.food)o.push('식량 '+num(T.food));if(T.iron)o.push('철 '+num(T.iron));
   if(T.annual){const am=T.annualAmt||(w&&l?termMenu0(w,l):0);o.push('조공 10년'+(am?'(해마다 식량 '+num(am)+')':''));}if(T.pop)o.push('생구 '+T.pop+'%');if(T.marriage)o.push('혼인');if(T.hostage)o.push('볼모');if(T.oath)o.push('신하 맹세');if(T.vassal)o.push('속국화');return o.join(', ');}
 function termMenu0(w,l){const M=termMenu(w,l);return M?M.items.find(i=>i.k==='annual').amt:100;}
 // [CEDE] 컴퓨터가 강화에서 받는 땅(2026-12-29 사용자 결정): 내 땅(또는 이번에 이미 요구한 구역)과 뭍으로 맞닿거나 열린 뱃길로 닿는 구역만, 국경부터 한 칸씩. 군대만 들어간 떨어진 땅은 요구하지 않는다. 플레이어가 직접 고르는 조건은 그대로 자유.
 // 고르는 순서 = 붙는 정도 × √가치. 붙는 정도 = (맞닿은 내 이웃 수 + share×그 비율) ÷ 국경에서의 칸 수. 뱃길로만 닿으면 sea, 수도가 있는 덩어리와 끊긴 내 땅에만 닿으면 ×isle(아주 작아 맨 나중. 0이면 아예 요구하지 않음), 황무지는 가치 ×waste
-const CEDE={share:3,sea:.5,isle:.01,waste:.2};
+const CEDE={share:3,sea:.5,isle:.01,waste:.2,back:1/*[BACK] 0이면 떨어진 점령지를 돌려주지 않는다*/};
 // w의 땅 ids에서 시작해 asked를 차례로 더한 경계. link(id)=이어진 모양 {n 맞닿은 내 이웃, all 뭍 이웃, d 국경에서 칸 수, main 본토와 이어짐} | null
 function cedeFront(w,ids,asked){const D={},M=new Set(),open=(a,b)=>!isWater(a,b)||laneOpen(w,laneOf(a,b)).ok;for(const id of ids)D[id]=0;
   const c=capOf(w);if(c in D){const q=[c];M.add(c);for(let h=0;h<q.length;h++)for(const n of nbrId(q[h]))if(n in D&&!M.has(n)&&open(q[h],n)){M.add(n);q.push(n);}}else for(const id of ids)M.add(id);
-  const F={has:id=>id in D,link(id){let n=0,all=0,d=99,main=false;for(const x of nbrId(id)){const wa=isWater(id,x),my=x in D&&open(id,x);if(!wa&&(my||pv(x).pass))all++;if(!my)continue;if(!wa)n++;d=Math.min(d,D[x]+1);if(M.has(x))main=true;}return d<99?{n,all,d,main}:null;},
+  const F={M,has:id=>id in D,link(id){let n=0,all=0,d=99,main=false;for(const x of nbrId(id)){const wa=isWater(id,x),my=x in D&&open(id,x);if(!wa&&(my||pv(x).pass))all++;if(!my)continue;if(!wa)n++;d=Math.min(d,D[x]+1);if(M.has(x))main=true;}return d<99?{n,all,d,main}:null;},
     add(id){const k=F.link(id);D[id]=k?k.d:1;if(!k||k.main)M.add(id);}};
   for(const id of asked||[])F.add(id);return F;}
 const cedeFit=k=>(k.n?k.n+CEDE.share*k.n/k.all:CEDE.sea)/k.d*(k.main?1:CEDE.isle);
 // 내건 조건을 뒤늦게 받아들일 때: 그사이 땅이 바뀌어 떨어진 구역은 뺀다
 function cedeKeep(w,ids,provs){const F=cedeFront(w,ids),out=[];let left=provs.slice();for(;;){const id=left.find(x=>F.link(x));if(!id)return out;F.add(id);out.push(id);left=left.filter(x=>x!==id);}}
+// [BACK] 강화할 때 떨어진 점령지 반환(2026-12-30 사용자 결정): 컴퓨터가 이번 전쟁에서 빼앗아 쥔 땅 가운데 수도가 든 덩어리와 육로·열린 뱃길로 이어지지 않는 구역은 그 전쟁의 상대에게 돌려준다. 넘겨받은 구역을 더한 뒤의 모양으로 본다.
+// 내(플레이어) 점령지는 그대로(내가 고른다), 구경 모드는 모두 컴퓨터. 속국화·멸망·사건이 넘긴 땅(p.held가 wf.t와 다르다)·제3자에게서 빼앗은 땅·전쟁 전부터 가진 땅·외적은 대상이 아니다
+// 이번 전쟁의 점령 = p.wf{f 옛 주인,t 빼앗은 턴,p 그 앞 기록}. 옛 저장에는 p가 없어, 그때는 제 본향(p.home)이면 되찾은 땅으로 보고 돌려주지 않는다
+function farHeld(w,l,t0,add){if(!CEDE.back||w===G.me&&!SPEC_ON()||isInvader(w)||isInvader(l)||!G.facs[l]||!G.facs[l].alive)return[];const c=G.provs.filter(p=>p.own===w&&p.wf&&p.wf.f===l&&p.wf.t>=t0&&p.held===p.wf.t&&!(p.wf.p===undefined&&p.home===w));if(!c.length)return[];
+  const M=cedeFront(w,ownedProvs(w).map(p=>p.id).concat(add||[])).M;return c.filter(p=>!M.has(p.id));}
+// 먼저 a, 다음 b가 돌려준다. 돌려받은 땅 덕에 이어질 수 있어 바뀌는 것이 없을 때까지. -> [{p,from,to}]
+function peaceBack(a,b,t0){const R=[];for(let g=0;g<6;g++){let n=0;for(const[w,l]of[[a,b],[b,a]])for(const p of farHeld(w,l,t0)){pcGive(p,l,true);R.push({p,from:w,to:l});n++;}if(!n)break;}if(R.length){G.stat=G.stat||{};G.stat.backP=(G.stat.backP||0)+R.length;G.stat.backN=(G.stat.backN||0)+1;}return R;}
+// 강화하면 l이 w에게 저절로 돌려줄 땅
+const freeBack=(w,l)=>farHeld(l,w,pcWarT(w,l)).map(p=>p.id);
+function backBy(R){const o={};for(const x of R)(o[x.from+'|'+x.to]=o[x.from+'|'+x.to]||[]).push(x.p.name);return Object.entries(o).map(([k,v])=>{const[from,to]=k.split('|');return{from,to,provs:v};});}
+const backText=R=>backBy(R).map(x=>' '+facName(x.from)+'의 떨어진 점령지 '+x.provs.join('·')+' 반환('+facName(x.to)+'에).').join('');
+const backTerms=R=>backBy(R).map(x=>({k:'back',from:x.from,to:x.to,provs:x.provs}));
+function backNews(R,t){if(!R.length||SPEC_ON()||!R.some(x=>x.from===G.me||x.to===G.me))return;const fs=[R[0].from,R[0].to];if(G.news)news('peace',t,R[0].p.id,fs);else if(G.turnNews)hoiNews('peace',t,R[0].p.id,fs);}
+// 상대가 강화를 청하거나 조건을 내걸 때: 받아들이면 돌아오는 땅
+function backHint(q){const me=G.me,x=q.from,r=me&&relOf(me,x);if(!r||r.treaty!=='war'||q.conf||!(q.type==='terms'||q.kind==='peace')||q.terms&&q.terms.vassal)return'';const L=farHeld(x,me,pcWarT(x,me),q.w===x&&q.terms&&q.terms.provs);return L.length?' 받아들이면 '+facName(x)+'의 떨어진 점령지 '+L.map(p=>p.name).join('·')+'도 돌려받는다.':'';}
 // AI가 고르는 조건(예산 안에서)
 function aiTerms(w,l,budget){const M=termMenu(w,l);if(!M)return{};const T={provs:[]};let b=budget;
   const lgW=isLeague(w)&&!isLeague(l); // 가야 연맹은 지키는 동맹: 강화로는 빼앗긴 가야 땅만 되찾고 남의 땅·속국은 요구하지 않는다
   if(!lgW&&M.items.find(i=>i.k==='vassal').ok&&b>=70&&ownedProvs(l).length<=4&&rnd()<.5){T.vassal=1;return T;}
   // [CEDE] 요구할 수 있는 구역: 메뉴에서 되는 곳, 또는 점수 50 이상이면 이번에 요구한 구역 너머 한 칸
-  const ps=M.provs.filter(p=>(p.ok||M.score>=50&&!p.cap&&p.id!==WA_HOME)&&(!lgW||isLeague(pv(p.id).home))),F=cedeFront(w,ownedProvs(w).map(p=>p.id));
+  const fr=freeBack(w,l),ps=M.provs.filter(p=>(p.ok||M.score>=50&&!p.cap&&p.id!==WA_HOME)&&(!lgW||isLeague(pv(p.id).home))),F=cedeFront(w,ownedProvs(w).map(p=>p.id).concat(fr)); // [BACK] 강화하면 저절로 돌아올 땅에는 점수를 쓰지 않는다
   while(T.provs.reduce((n,id)=>n+frOf(pv(id)),0)<2-1e-6&&T.provs.length+1<M.keepOne){let c=null,cv=0;
     for(const p of ps){if(p.cost>b||F.has(p.id))continue;const k=F.link(p.id);if(!k)continue;const q=pv(p.id),v=cedeFit(k)*Math.sqrt(Math.max(1,q.pop)*(isWaste(q)?CEDE.waste:1)/p.cost);if(v>cv+1e-9){cv=v;c=p;}}
     if(!c)break;F.add(c.id);T.provs.push(c.id);b-=c.cost;}
@@ -6421,9 +6437,12 @@ var _AIDC=null;
 {const mix=L=>{const T=sumF(L,tot)||1,by={};for(const a of L)if(a.aid)by[a.aid.from]=(by[a.aid.from]||0)+tot(a)/T;return Object.keys(by).length?by:null;};
  const _bt=battle;battle=function(a,p,type){const c0=_AIDC,fs=foesIn(p,a.own),A=mix([a]),B=mix(fs);if(!_AIDC&&(A||B))_AIDC={own:a.own,by:A||{},own2:fs[0]&&fs[0].own,by2:B||{}};try{const r=_bt(a,p,type);if(A&&fs[0])aidFoe(a.aid.from,fs[0].own);return r;}finally{_AIDC=c0;}};
  const _cp=capture;capture=function(f,l){const c0=_AIDC,bs=besiegers(f),A=mix(bs);if(A&&bs[0])_AIDC={own:bs[0].own,by:A};try{return _cp(f,l);}finally{_AIDC=c0;}};
- const _tp=takeProv;takeProv=function(p,by){const old=p.own,r0=relOf(by,old),war=!!r0&&r0.treaty==='war',c0=_AIDC;if(!_AIDC){const A=mix(G.armies.filter(a=>a.own===by&&a.prov===p.id&&!a.gone));if(A)_AIDC={own:by,by:A};}try{return _tp(p,by);}finally{_AIDC=c0;if(p.own===by&&old!==by){if(war)p.wf={f:old,t:G.turn};else p.wf=null;p.as=0;p.asm=null;}}};
+ const _tp=takeProv;takeProv=function(p,by){const old=p.own,u0=wfLive(p),r0=relOf(by,old),war=!!r0&&r0.treaty==='war',c0=_AIDC;if(!_AIDC){const A=mix(G.armies.filter(a=>a.own===by&&a.prov===p.id&&!a.gone));if(A)_AIDC={own:by,by:A};}try{return _tp(p,by);}finally{_AIDC=c0;if(p.own===by&&old!==by){if(war)p.wf=CEDE.back&&u0&&u0.f===by&&u0.t>=pcWarT(by,old)?wfPrev(u0,by)/*빼앗겼다 되찾음: 점령이 아니다*/:{f:old,t:G.turn,p:u0?{f:u0.f,t:u0.t,p:u0.p?{f:u0.p.f,t:u0.p.t,p:null}:null}:null};else p.wf=null;p.as=0;p.asm=null;}}};
  const _wa=wsAdd;wsAdd=function(by,vs,pts,k){const r=relOf(by,vs),p0=r&&r.wd&&r.wd[by]?r.wd[by].p:0;_wa(by,vs,pts,k);if(!_AIDC||!r||r.treaty!=='war'||!r.wd||!r.wd[by])return;const m=_AIDC.own===by?_AIDC.by:_AIDC.own2===by?_AIDC.by2:null;if(!m)return;const d=r.wd[by].p-p0;if(d<=0)return;const Q=r.aidp=r.aidp||{};for(const s in m){const q=Q[by]=Q[by]||{};q[s]=(q[s]||0)+d*m[s]*HOI.aid.half;}};
  const _mp=makePeace;makePeace=function(a,x,q){const r=relOf(a,x),w=r&&r.treaty==='war',t=_mp(a,x,q);if(w)r.aidp=null;return t;};}
+// [BACK] 지금 주인이 싸워 빼앗은 기록(사건으로 주인이 바뀌었으면 null) / 되찾거나 돌려받았을 때 그 앞 기록(그 전쟁이 이어지는 중일 때만)
+function wfLive(p){return p.wf&&p.wf.t===p.held?p.wf:null;}
+function wfPrev(u,by){const q=u&&u.p,r=q&&relOf(by,q.f);return r&&r.treaty==='war'&&q.t>=pcWarT(by,q.f)?{f:q.f,t:G.turn,p:q.p||null}:null;}
 // 사건이 끝을 맡은 전쟁(도성 함락 항복·대원정·나당의 백제·고구려 전쟁)은 회의를 열지 않는다
 function pcEvent(S,L){if(prep()||isInvader(L))return true;if((G.capw||[]).some(w=>w.t===L))return true;if((G.raids||[]).some(z=>z.inv&&z.target===L&&S.includes(z.by)))return true;for(const k in G.expS||{}){const z=G.expS[k];if(z.T===L&&!z.done&&G.turn-z.turn<16&&S.includes(z.by))return true;}
   const y=year(),T=f=>f==='silla'||f==='tang'||facName(f)==='당';if(y>=655&&y<=676&&S.some(T)&&(['baekje','gogu'].includes(L)||T(L)))return true;return false;}
@@ -6439,11 +6458,11 @@ const pcWarT=(c,L)=>{const r=relOf(c,L);return G.turn-((r&&r.war)||0)-1;};
 // 전쟁 중에 L에게서 빼앗아 지금 이긴 편이 쥔 땅
 function pcTaken(C){return G.provs.filter(p=>p.wf&&p.wf.f===C.L&&C.m.some(x=>x.land&&x.id===p.own)&&p.wf.t>=pcWarT(p.own,C.L));}
 // ai: 컴퓨터가 고를 때(맡기기 포함)는 CEDE 규칙 — 쥐고 있는 점령지도 내 땅과 이어져야 요구한다
-function pcFront(C,c){const tk=new Set(pcTaken(C).map(p=>p.id)),H=ownedProvs(c).map(p=>p.id),own=H.filter(id=>!tk.has(id));return cedeFront(c,own.length?own:H,C.dem[c].provs);}
+function pcFront(C,c){const tk=new Set(pcTaken(C).map(p=>p.id)),H=ownedProvs(c).map(p=>p.id),own=H.filter(id=>!tk.has(id));return cedeFront(c,(own.length?own:H).concat(freeBack(c,C.L)),C.dem[c].provs);}
 function pcProvs(C,c,ai){const L=C.L,M=C.m.find(x=>x.id===c);if(!M||!M.land)return[];const taken=pcTaken(C),used={};for(const x of C.m)for(const id of C.dem[x.id].provs)used[id]=x.id;const tk=new Set(taken.map(p=>p.id)),own=ownedProvs(L).filter(p=>p.pass),cap=G.facs[L].capital,capT=C.m.some(x=>{const r=relOf(x.id,L);return r&&r.wd&&r.wd[x.id]&&r.wd[x.id].capT;}),free=taken.length+own.length-Object.keys(used).length,lg=isLeague(c)&&!isLeague(L);
   const mine=id=>{const p=pv(id);return used[id]===c||p.own===c&&(!tk.has(id));},here=new Set(G.armies.filter(a=>a.own===c&&!a.gone).map(a=>a.prov)),out=[],F=ai?pcFront(C,c):null;
   for(const p of taken.concat(own)){const by=tk.has(p.id)?p.own:null,isC=p.id===cap||p.home===L&&PROVCAP(L)===p.id,cl=claimed(c,p.id)||p.home===c;let k=isC&&!by?HOI.pc.capital:provCost(p),ok=true,why='';if(cl)k*=HOI.pc.claim;if(by===c)k*=HOI.pc.occ;else if(by)k*=HOI.pc.other;
-    if(used[p.id]){ok=false;why=used[p.id]===c?'이미 요구함':facName(used[p.id])+'이(가) 요구함';}else if(F?!F.link(p.id):by!==c&&!nbB(p).some(mine)&&!here.has(p.id)){ok=false;why='우리 땅과 떨어져 있다';}
+    if(used[p.id]){ok=false;why=used[p.id]===c?'이미 요구함':facName(used[p.id])+'이(가) 요구함';}else if(F&&F.has(p.id)){ok=false;why='강화하면 돌려받는다';}else if(F?!F.link(p.id):by!==c&&!nbB(p).some(mine)&&!here.has(p.id)){ok=false;why='우리 땅과 떨어져 있다';}
     else if(p.id===WA_HOME){ok=false;why='왜 본거지는 넘겨받을 수 없다';}else if(isC&&!by&&!(capT||C.total>=HOI.pc.capAt)){ok=false;why='수도: 전쟁 점수 '+HOI.pc.capAt+' 필요';}else if(free<=1){ok=false;why='마지막 남은 땅';}else if(lg&&!isLeague(p.home)){ok=false;why='가야 연맹은 가야 땅만 되찾는다';}
     k=Math.max(1,Math.round(k));if(ok&&k>C.left[c]){ok=false;why='남은 점수 부족';}out.push({id:p.id,name:p.name,cost:k,ok,why,by,cap:isC,claim:cl});}
   return out;}
@@ -6467,16 +6486,17 @@ const pcTxt=D=>{const o=[];if(D.provs.length)o.push(D.provs.slice(0,4).map(id=>p
 // 땅 넘기기(강화 회의): 옛 주인 군대는 물러나고, 할양지는 봉기 없음(10년)
 function pcGive(p,to,back){const old=p.own;if(old===to){if(!back)p.ceded=G.turn;return;}for(const a of G.armies.filter(a=>a.prov===p.id&&a.own===old&&!a.gone)){a.siege=null;const d=retreatDest(a)||capOf(old);if(d&&d!==p.id)a.prov=d;a.from=null;}
   for(const f of fortsAt(p.id))if(f.own===old){f.siege=0;for(const b of besiegers(f))b.siege=null;f.own=to;if(p.main===f.id)f.gar=back?Math.max(500,Math.round(GAR0[f.tier]*.5)):GAR0[f.tier]||f.gar;}
-  if(back){p.own=to;G._ov=(G._ov||0)+1;p.job=null;p.occ=null;p.held=p.home===to?-99:G.turn;p.ceded=null;p.wf=null;p.as=0;p.asm=null;G.dcache={};G.bcache={};G._mfK=(G._mfK||0)+1;}else{takeProv(p,to);p.occ=null;p.ceded=G.turn;p.wf=null;}}
+  if(back){const u=p.home===to?null:wfPrev(wfLive(p),to);p.own=to;G._ov=(G._ov||0)+1;p.job=null;p.occ=null;p.held=p.home===to?-99:G.turn;p.ceded=null;p.wf=u;p.as=0;p.asm=null;G.dcache={};G.bcache={};G._mfK=(G._mfK||0)+1;}else{takeProv(p,to);p.occ=null;p.ceded=G.turn;p.wf=null;}}
 function pcFinish(C){const L=C.L,X=G.facs[L],M=C.m.filter(x=>G.facs[x.id]&&G.facs[x.id].alive),used={};if(!X||!X.alive){if(G.pc===C)G.pc=null;return'';}const taken=pcTaken(C),parts=[],sp={};
   for(const m of M){for(const id of C.dem[m.id].provs)used[id]=m.id;sp[m.id]=m.bud-C.left[m.id];}
-  for(const id in used)pcGive(pv(id),used[id]);const back=taken.filter(p=>!used[p.id]&&p.own!==L);for(const p of back)pcGive(p,L,true);
+  for(const id in used)pcGive(pv(id),used[id]);const back=taken.filter(p=>!used[p.id]&&p.own!==L);for(const p of back)pcGive(p,L,true);const at=M.filter(m=>m.land&&relOf(m.id,L)&&relOf(m.id,L).treaty==='war').map(m=>[m.id,pcWarT(m.id,L)]),bk=[];
   for(const m of M)if(m.land&&relOf(m.id,L)&&relOf(m.id,L).treaty==='war')makePeace(m.id,L,true);
+  if(!M.some(m=>C.dem[m.id].vassal))for(const[m,t]of at)bk.push(...peaceBack(L,m,t)); // [BACK] 진 나라가 이긴 나라들 땅 속에 쥔 점령지
   for(const m of M){const D=C.dem[m.id],W=G.facs[m.id],r=relOf(m.id,L);if(!r)continue;if(D.food){const v=Math.min(X.food,D.food);X.food-=v;W.food+=v;}if(D.iron){const v=Math.min(X.iron,D.iron);X.iron-=v;W.iron+=v;}if(D.hostage){bump(m.id,L,10);r.hostage={holder:m.id,from:L,until:G.turn+40};}if(D.truce)r.truce=Math.max(r.truce||0,G.turn+D.truce-1);if(D.amity)bump(m.id,L,HOI.pc.amityT);if(D.vassal&&X.alive){X.vassalOf=m.id;r.treaty='vassal';}
     const t=pcTxt(D);parts.push(facName(m.id)+' — '+(t||'요구 없음'));if(m.land)CR('peace',{a:m.id,b:L,win:m.id,terms:[].concat(D.provs.length?[{k:'land',provs:D.provs.map(id=>pv(id).name)}]:[],D.food||D.iron?[{k:'gold',food:D.food,iron:D.iron}]:[],D.hostage?[{k:'hostage'}]:[],D.vassal?[{k:'vassal'}]:[])});}
   // 제 몫보다 훨씬 적게 받은 나라의 불만
   const S=sumF(M,m=>sp[m.id]),top=M.slice().sort((a,b)=>sp[b.id]-sp[a.id]||(a.id<b.id?-1:1))[0];if(S>=20)for(const m of M)if(m!==top&&m.land&&m.sh>=.1&&sp[m.id]<m.sh*S*HOI.pc.poor){G._bw='강화 회의 불만';bump(m.id,top.id,HOI.pc.poorT);if(m.id===G.me||top.id===G.me)log(facName(m.id)+'이(가) 강화 회의의 몫에 불만을 품었다.');}
-  checkAlive(L);G.stat=G.stat||{};G.stat.pconf=(G.stat.pconf||0)+1;if(G.pc===C)G.pc=null;const t=josa(X.name+' 전쟁의 강화 회의가 끝났다. '+parts.join(' / ')+(back.length?'. 요구하지 않은 '+back.length+'곳은 '+X.name+'에 돌아갔다':'')+'.');log(t);fxp({type:'event',text:t,f:C.W});if(!G.news&&G.turnNews)hoiNews('peace',t,null,M.map(m=>m.id).concat(L));return t;}
+  checkAlive(L);G.stat=G.stat||{};G.stat.pconf=(G.stat.pconf||0)+1;if(G.pc===C)G.pc=null;const t=josa(X.name+' 전쟁의 강화 회의가 끝났다. '+parts.join(' / ')+(back.length?'. 요구하지 않은 '+back.length+'곳은 '+X.name+'에 돌아갔다':'')+'.'+backText(bk));log(t);fxp({type:'event',text:t,f:C.W});if(!G.news&&G.turnNews)hoiNews('peace',t,null,M.map(m=>m.id).concat(L));return t;}
 function pcStart(P){const C=pcNew(P),me=P.m.some(x=>x.id===G.me)&&!SPEC_ON();C.live=1;if(me&&G.pc)return'';if(me){G.pc=C;const t=josa(facName(P.L)+'이(가) 무릎을 꿇었다. 이긴 나라들이 강화 회의를 연다.');log(t);if(G.news)news('peace',t,null,P.m.map(x=>x.id).concat(P.L));}if(pcRun(C)==='end')return pcFinish(C)||'강화';return josa(facName(P.L)+'과(와)의 강화 회의가 열렸다.');}
 {const _co=conclude;conclude=function(a,b){const s=warScore(a,b);if(Math.abs(s)>=15){const W=s>=0?a:b,L=W===a?b:a,P=L!==G.me?pcCalc(W,L):null;if(P){if(P.m.some(x=>x.id===G.me)&&G.pc&&!SPEC_ON())return'';return pcStart(P);}}return _co(a,b);};
  // 플레이어가 진 쪽: 여러 나라가 함께 내거는 조건
@@ -8040,7 +8060,7 @@ function line(G,P,e,i,agg){const k=e.kind,N=f=>fnameAt(G,f,e.turn),sd=[e.turn,k,
         else if(t.k==='tribute')parts.push([(t.years||5)+'년 동안 해마다 조공하기로 하고',(t.years||5)+'년 동안 해마다 조공하기로 하였다']);else if(t.k==='pop')parts.push(['백성을 옮겨 보내고','백성을 옮겨 보냈다']);
         else if(t.k==='oath')parts.push(['노객이 되기를 맹세하고','노객이 되기를 맹세하였다']);else if(t.k==='hostage')parts.push(['왕족을 볼모로 보내고','왕족을 볼모로 보냈다']);else if(t.k==='vassal')parts.push(['신하의 나라가 되고','신하의 나라가 되었다']);
         else if(t.k==='marriage')parts.push(['왕녀를 시집보내고','왕녀를 시집보냈다']);}
-      if(giver&&parts.length)s+=' '+J.i(g)+' '+parts.map((x,i)=>i<parts.length-1?x[0]:x[1]).join(' ')+'.';}
+      if(giver&&parts.length)s+=' '+J.i(g)+' '+parts.map((x,i)=>i<parts.length-1?x[0]:x[1]).join(' ')+'.';for(const t of T)if(t.k==='back'&&(t.to===P||t.from===P))s+=' '+(t.to===P?'빼앗겼던 ':'떨어져 있던 ')+(t.provs||[]).join('·')+' 땅을 '+(t.to===P?'돌려받았다.':'돌려주었다.');}
     return s;}
   case'battle':{const big=(e.wl||0)+(e.ll||0)>=6000||e.king||e.kingLose;
     if(e.win===P){if(!big){agg.w++;return null;}
@@ -9773,21 +9793,21 @@ function preload(){if(!on()||!ANIM||!me()||G.over)return;const key=G.turn+'|'+G.
   for(const x of wars(me()))if(L.length<3&&S.g[x]&&(S.rd[x]||0)-G.turn<=1&&!L.includes(S.g[x]))L.push(S.g[x]);if(!L.length)return;const f=()=>L.slice(0,3).forEach(fetchV);window.requestIdleCallback?requestIdleCallback(f,{timeout:3000}):setTimeout(f,400);}
 /* ---------- 강림 연출 ---------- */
 let CUR=null;const FADE=500;
-const alive=()=>!!CUR;
+const alive=()=>!!CUR;let UNDR=false; // UNDR: 강림 연출 덮개 밑의 지도를 미리 그리는 중(draw는 연출 동안 쉬지만 이 한 장은 그린다)
 // play({k,prov,text}, 끝나면)
 function play(c,done){if(CUR)CUR.end(true);const k=c.k,C=COL[k];if(!C){done&&done();return;}
   const el=document.createElement('div');el.id='sscine';el.setAttribute('role','dialog');el.setAttribute('aria-label',SSN[k]+(EV[k]?' 출현':' 강림'));el.className='wait'+(k==='yellow'?' yl':'');{const W1=innerWidth,H1=innerHeight,L=W1>H1,S=L?1.46*H1:1.3*W1;el.style.cssText='--c0:'+C[0]+';--c1:'+C[1]+';--c2:'+C[2]+';--s:'+S+'px;--x:'+(L?60:50)+'%;--y:'+(L?50:40)+'%;--tx:'+(L?-.1*W1:0)+'px;--ty:'+(L?0:.1*H1)+'px;--f:'+(Math.max(W1*1.2,H1*1.12)/S).toFixed(3);}
   el.innerHTML='<div class="sv"><img class="s0" alt="" src="'+(ART9[k]||'')+'"><div class="svig"></div></div><div class="stn"></div><div class="stt"><div class="shan"><b>'+HAN[k][0]+'</b><b>'+HAN[k][1]+'</b></div><div class="stx"><i></i><h2>'+SSN[k]+(EV[k]?' 출현':' 강림')+'</h2><p>'+SUB[k]+'</p><em'+(EV[k]?' class="ev"':'')+'>'+(EV[k]?'凶獸':'降臨')+'</em></div></div><div class="sbar t"></div><div class="sbar b"></div>';
   document.body.appendChild(el);const sv=el.querySelector('.sv'),VOL=.9;let tm=0,wt=0,wr=0,st=0,v=null,over=false,fd=0,pm=0;const w=c.prov&&pv(c.prov)?midW(pv(c.prov)):null;
   /* [FADE] 마지막 0.5초 동안 덮개 전체가 투명해지며 뒤의 지도가 겹쳐 보인다. 소리도 함께 준다. 지도는 겹치기 전에 미리 그 자리로 옮겨 그려 둔다 */
-  const under=()=>{if(pm)return;pm=1;if(w)try{centerOn(w);if(BUSYT)BUSYT.show=true;draw();}catch(e){}finally{if(BUSYT)BUSYT.show=!!BUSYT.ph;}};
+  const under=()=>{if(pm)return;pm=1;if(w)try{centerOn(w);if(BUSYT)BUSYT.show=true;UNDR=true;draw();}catch(e){}finally{UNDR=false;if(BUSYT)BUSYT.show=!!BUSYT.ph;}};
   const fade=()=>{if(fd||over)return;under();fd=performance.now();clearTimeout(tm);el.classList.add('fade');tm=setTimeout(()=>X.end(),FADE+350);const f=()=>{if(over)return;const t=Math.min(1,(performance.now()-fd)/FADE);if(v)try{v.volume=VOL*(1-t);}catch(e){}if(t<1)requestAnimationFrame(f);else X.end();};requestAnimationFrame(f);};
   // 남은 길이를 직접 잰다(timeupdate는 0.25초쯤으로 굵다): 멀면 타이머, 가까우면 프레임마다
   const watch=()=>{if(over||fd||!v)return;const L=v.duration>0&&isFinite(v.duration)?v.duration-v.currentTime:9;if(L<=1.3)under();if(L<=FADE/1000+.008){fade();return;}if(L>1.6)wr=setTimeout(watch,Math.min(1000,(L-1.5)*1000));else requestAnimationFrame(watch);};
   const start=(d,sl)=>{if(st||over)return;st=1;clearTimeout(wt);el.style.setProperty('--d',d+'ms');el.classList.remove('wait');void el.offsetWidth;el.classList.add('go');if(sl){tm=setTimeout(fade,d+sl);watch();}/*영상: sl은 멈췄을 때를 위한 여유*/else{setTimeout(()=>{if(!over)under();},Math.max(0,d-FADE-700));tm=setTimeout(fade,d-FADE);}};
   const still=()=>{if(st||over)return;clearTimeout(wt);if(v){try{v.pause();v.removeAttribute('src');v.load();}catch(e){}v.remove();v=null;}X.mode='jpg';const im=new Image();im.alt='';let ok=0;const go=()=>{if(ok)return;ok=1;start(2500);};im.onload=()=>{if(ok)return;sv.querySelector('.s0').replaceWith(im);go();};im.onerror=()=>{X.mode='crest';go();};wt=setTimeout(()=>{X.mode='crest';go();},1200);im.src=DIR+k+'.jpg';};
   const X=CUR={k,mode:'video',el,end:now=>{if(over)return;over=true;clearTimeout(tm);clearTimeout(wt);clearTimeout(wr);const at=v?v.currentTime:null,dur=v?v.duration:null,fl=!!fd;under();if(v){try{v.pause();}catch(e){}}CUR=null;last={k,mode:X.mode,cut:!!now,at,dur,fade:fl?Math.round(performance.now()-fd):0};
-      el.classList.add('off');const rm=()=>{if(v){try{v.removeAttribute('src');v.load();}catch(e){}}el.remove();};if(fl&&!now)rm();else setTimeout(rm,RM?60:240);if(w)ring(k,w);done&&done();}};
+      el.classList.add('off');const rm=()=>{if(v){try{v.removeAttribute('src');v.load();}catch(e){}}el.remove();};if(fl&&!now)rm();else setTimeout(rm,RM?60:240);if(w)ring(k,w);done&&done();kick();/*연출 동안 밀린 그리기를 반드시 한 번*/}};
   const skip=e=>{e.preventDefault();e.stopPropagation();if(performance.now()-t0>250)X.end(true);},t0=performance.now();el.addEventListener('click',skip);for(const q of['pointerdown','wheel','touchmove'])el.addEventListener(q,e=>e.stopPropagation(),{passive:true});
   v=document.createElement('video');if(!v.canPlayType||!v.canPlayType('video/mp4')){still();return;}
   v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.disableRemotePlayback=true;v.preload='auto';v.muted=!SND;v.volume=VOL;const url=BLB.get(k);let tried=!url;v.src=url||DIR+k+'.mp4';
@@ -9897,7 +9917,7 @@ function choose(fid,go){if(!want()){go();return;}const old=$('ssgod');if(old)old
 const menuBtn=()=>'<button data-sscine="1" aria-pressed="'+ANIM+'">강림 연출 보기: '+(ANIM?'켜짐':'꺼짐')+'<small>사신수가 나타날 때의 전체 화면 영상</small></button>';
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-sscine]');if(!b)return;ANIM=!ANIM;try{localStorage.setItem('s407_sscine',ANIM?'1':'0');}catch(e2){}PK='';svMenuRender();});
 window.__ss={play:(k,p)=>play({k,prov:p||null},()=>{}),beast:id=>beastOpen(id),bhits:()=>hits.filter(h=>h.k==='beast'),cur:()=>CUR&&{k:CUR.k,mode:CUR.mode,cls:CUR.el.className},last:()=>last,ring:()=>!!RG,mode:()=>MODE&&{k:MODE.k,n:MODE.L.length,sel:MODE.sel&&MODE.sel.id},tg:i=>MODE&&tgS(MODE.L[i]),drawn:()=>DR.n,blobs:()=>[...BLB.keys()],anim:v=>{ANIM=v;},open:()=>chipOpen('ss')};
-return{dr:DR/*[GLASS2]*/,beastH,qcBeast,tapBeast,selOK,on,play,alive,hold,drawMap,drawLands,tapMap,modeOff,chip,pop,provH,armyH,fortH,genB,facH,opt,choose,menuBtn,preload,mode:()=>!!MODE};})();
+return{dr:DR/*[GLASS2]*/,beastH,qcBeast,tapBeast,selOK,on,play,alive,under:()=>UNDR,hold,drawMap,drawLands,tapMap,modeOff,chip,pop,provH,armyH,fortH,genB,facH,opt,choose,menuBtn,preload,mode:()=>!!MODE};})();
 /* ---------- 병종 표식: 얼굴 대신 나라 깃발과 무기(징집 카드·군대 줄) ---------- */
 const EMB={spr:'spear2',inf:'shield',arc:'bow',cav:'horse',hvy:'horseA',pinf:'shieldP',linf:'pike',nang:'plume',xbw:'xbow',harc:'horseB',khv:'horseG',gkhv:'horseG'};
 function embDraw(g,u){const k=EMB[u]||'shield',O='#15130f',ST=['#f4f7f8','#9fb0b8','#5d6c74'],GO=['#ffeeb0','#dcae4c','#8a6120'],WD=['#c08a4c','#8a5a2b','#5a3818'],lg=(a,x0,y0,x1,y1)=>{const q=g.createLinearGradient(x0,y0,x1,y1);q.addColorStop(0,a[0]);q.addColorStop(.5,a[1]);q.addColorStop(1,a[2]);return q;};
@@ -9982,7 +10002,7 @@ function cheer(){const U=G&&G.uni;if(!U||U.seen||SPC.on||$('lgwin'))return;U.see
 window.__lg={open,medal,shield,cheer,cache:()=>URL_.size,info:I};
 return{card,pick,opts,newOpt,sealOn,open,badge,infoRow,cheer,tImg,mImg,re};})();
 
-function draw(soft){if(BUSYT&&!BUSYT.show||SSU.alive())return;const _t0=performance.now();try{drawBody(soft===true);}finally{const d=performance.now()-_t0;if(DRAWT.length>4000)DRAWT.length=0;DRAWT.push(d);}}
+function draw(soft){if(BUSYT&&!BUSYT.show||SSU.alive()&&!SSU.under()/*[FADE] 덮개 밑에 미리 그리는 한 장은 그린다*/)return;const _t0=performance.now();try{drawBody(soft===true);}finally{const d=performance.now()-_t0;if(DRAWT.length>4000)DRAWT.length=0;DRAWT.push(d);}}
 const BOAT=(()=>{let c=null;return()=>{if(c)return c;c=document.createElement('canvas');c.width=36;c.height=28;const g=c.getContext('2d');g.scale(2,2);g.lineJoin='round';
   g.beginPath();g.moveTo(1.5,9);g.lineTo(16.5,9);g.lineTo(13.5,12.5);g.lineTo(4.5,12.5);g.closePath();g.fillStyle='#6b4a2c';g.fill();g.lineWidth=1;g.strokeStyle='#141a17';g.stroke();
   g.beginPath();g.moveTo(9,9);g.lineTo(9,1.5);g.lineTo(14,7.5);g.closePath();g.fillStyle='#ece4d0';g.fill();g.stroke();return c;};})();
