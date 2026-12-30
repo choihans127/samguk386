@@ -8208,9 +8208,14 @@ const PGD=typeof PROV_GRID!=='undefined'&&PROV_GRID&&PROV_GRID.w?PROV_GRID:null;
 const TW=MD.tw>0?MD.tw:PGD?PGD.w:1600,TH=MD.th>0?MD.th:PGD&&!(MD.tw>0)?PGD.h:Math.round(TW*H/W); // 격자 크기(provgrid와 같아야 함)
 const PIX=Object.fromEntries(PROVS.map((p,i)=>[p.id,i]));
 // 나라 색 덮어쓰기(검토 fix2): 신라·당이 거의 같은 색, 부족 10여 개가 거의 같은 회베이지, 왜가 지형과 구분 안 됨 → 화면에서 바로 고친다(자료 쪽 반영은 A에게 넘김)
-const COLFIX={tang:'#9b2d5a',wa:'#8a6cc0',dongbuyeo:'#7cc23a',fugw:'#d07a4a',boduk:'#d27aa8',silwi:'#c2a3bd',georan:'#9fc6ac',namjung:'#a17282',malgal:'#b1ab8b',seomjin:'#80a86b',jiduu:'#8b8bb1',man:'#a3c2c2',izumo:'#72a192',gomakhae:'#6ba880',hayato:'#a3adc2',yeongsan:'#a6b785',cheolbul:'#a8756b',suksin:'#a86b94'};
+const COLFIX={tang:'#a50d57',wa:'#7e56a4',dongbuyeo:'#88cd65',fugw:'#faa96f',boduk:'#d27aa8',silwi:'#af648a',georan:'#b950c6',namjung:'#925381',malgal:'#b8bea8',seomjin:'#178e59',jiduu:'#7d5d80',man:'#9bbfe7',izumo:'#7c978c',gomakhae:'#7bb37e',hayato:'#a3adc2',yeongsan:'#bcc165',cheolbul:'#beb0f0',suksin:'#9a6f8d',dongjin:'#36a36d',seonbi:'#9083ed',tujue:'#2da190',hujin:'#7f642b',gongsun:'#5cc8f4',andong:'#c2dc4a',namman:'#a0ae0a',yuyeon:'#5cc8f4',xia:'#faa96f',seochok:'#dc3698',gang:'#89749b',liubiao:'#d09e01',eumnu:'#b4c85a',balhae:'#189cc7',qidan:'#997725',mahan:'#66d096',heishui:'#3e8c49',wangsc:'#9d7600',hyungno:'#794a00',seoyeon:'#5f668e',sanwol:'#3f8784',yemaek:'#737c90',guji:'#a0ae0a',houjing:'#665047',byeonhan:'#8e7581',jeonjin:'#784655',zhanglu:'#f5aa8b',ohwan:'#756555',houliang:'#a4ad36',muryung:'#58866b',jinhan:'#cf6a2c',dara:'#a0c789',daegaya:'#ae6e0a',ara:'#794a00',sogaya:'#a7898d',bihwa:'#9488c7',tamra:'#8cabb5',posang:'#c68225',hujo:'#812531',jeonryang:'#dcae76',dai:'#618cd1',jeonjo:'#5b42c5'};
+/* [COLOR] 나라 색 농도·띠·날씨 보정은 여기 한곳. 되돌리려면 뒤의 '예전' 값을 넣는다(나라 색은 위 COLFIX, 예전 표는 test/pre_colors)
+   now=지금 지도: state/tribe 땅 색 진하기 0~255(예전 92/48), band 국경 안쪽 띠를 안→밖 단계로 더 진하게(예전 [0,65,90,115,140], 부족은 띠 없음), bw 띠 폭 칸(예전 2), snow 겨울에 나라 색 비침 [은은,뚜렷](예전 [.88,.76])
+   wet: 비 젖은 색의 진하기 0~1. under=땅 그림에만(나라 색 아래), over=나라 색 위에(예전 under 0·over 1)
+   ink·gold=수묵·금니 담채: in 안쪽 진하기(예전 .25), edge 국경에 고이는 진하기(예전 .36), dec 고이는 폭(예전 3.8), tribe 부족 몫(예전 .5), cap 가장 진한 값(예전 .78), all 전체(예전 수묵 .92·금니 .42), snow 겨울 전체(예전 수묵 .8·금니 .42) */
+const LOOK={now:{state:112,tribe:80,band:[0,26,48,82,115],bw:6,snow:[1,1]},wet:{under:.7,over:0},ink:{in:.3,edge:.42,dec:6,tribe:.85,cap:.78,all:.94,snow:.9},gold:{in:.32,edge:.62,dec:4.5,tribe:.85,cap:.85,all:.66,snow:.66}};
 const FAC={};function facSync(){for(const k in FAC)delete FAC[k];for(const f of FACTIONS){if(COLFIX[f.id]&&!f.cfix&&f.color!==COLFIX[f.id])f.color=COLFIX[f.id];FAC[f.id]=f;}try{if(typeof G!=='undefined'&&G&&G.facs)for(const k in G.facs){const F=G.facs[k];if(F&&COLFIX[k]&&F.color&&!(FAC[k]&&FAC[k].cfix))F.color=COLFIX[k];if(F&&!FAC[k]&&F.color)FAC[k]={id:k,name:F.name,color:F.color,kind:F.kind,capital:F.capital};}}catch(e){}}facSync();
-function facDyn(){if(!G||!G.facs)return;for(const k in G.facs){const F=G.facs[k];if(F&&F.color&&(!FAC[k]||F.kind!==FAC[k].kind&&/^late/.test(k))){facSync();polKey='';return;}}} // 도중에 생긴 나라(북방 물결·서위)
+function facDyn(){if(!G||!G.facs)return;for(const k in G.facs){const F=G.facs[k];if(F&&F.color&&(!FAC[k]||F.kind!==FAC[k].kind&&/^late/.test(k)||COLFIX[k]&&F.color!==COLFIX[k]&&!FAC[k].cfix/*[COLOR] 예전 색이 든 저장*/)){facSync();polKey='';return;}}} // 도중에 생긴 나라(북방 물결·서위)
 // 조사 메모 거르기: "(사료)", "(기록)", "(…의 일을 본뜸)", "(사료: …)" 같은 접두·괄호는 화면에 내지 않는다
 const MEMO=s=>s==null?s:String(s).replace(/\((?:사료 기록|사료|기록)\)\s*/g,'').replace(/\s*\((?:사료|출전)\s*:[^()]*\)/g,'').replace(/\s*\([^()]{0,40}의 일을 본뜸\)/g,'').replace(/\s*\(\s*\)/g,'');
 // 시대가 바뀌면(새 판·불러오기) 세력 표·초상 별칭·지도 색 캐시를 새로 맞춘다
@@ -8514,7 +8519,7 @@ function strokeList(groups,style,width){const sx=W/TW*view.s,sy=H/TH*view.s,X0=(
 // 구역마다 격자 안 경계 상자(한 번만)
 function provBBox(){if(PBB)return PBB;const n=PROVS.length,b=new Int32Array(n*4);for(let q=0;q<n;q++){b[q*4]=TW;b[q*4+1]=TH;b[q*4+2]=-1;b[q*4+3]=-1;}
   for(let j=0;j<TH;j++)for(let i=0;i<TW;i++){const q=pid[j*TW+i];if(q<0)continue;const o=q*4;if(i<b[o])b[o]=i;if(j<b[o+1])b[o+1]=j;if(i>b[o+2])b[o+2]=i;if(j>b[o+3])b[o+3]=j;}return PBB=b;}
-// 땅 주인 색 래스터: 주인이 바뀐 구역 둘레만 다시 칠한다(경계 띠가 3칸이라 넉넉히 6칸 더 본다)
+// 땅 주인 색 래스터: 주인이 바뀐 구역 둘레만 다시 칠한다(띠가 번지는 폭 LOOK.now.bw보다 넉넉히 더 본다)
 // 큰 바꿈(새 판·불러오기)은 띠 단위로 나눠 틈틈이 칠한다(시작 클릭 때 화면이 멈추지 않게). force는 그 자리에서 다 칠함
 let POLJOB=null;
 function polFlush(){while(POLJOB)polTick(1e9);}
@@ -8526,7 +8531,7 @@ function rebuildPol(force){
   if(force)POLJOB=null;
   let rects=null;
   if(!force&&pol&&POLIM&&POLOW){const ch=[];for(let q=0;q<ow.length;q++)if(ow[q]!==POLOW[q])ch.push(q);
-    if(ch.length&&ch.length<=24){const B=provBBox();rects=[];for(const q of ch){const o=q*4;if(B[o+2]<0)continue;const r=[Math.max(0,B[o]-6),Math.max(0,B[o+1]-6),Math.min(TW,B[o+2]+7),Math.min(TH,B[o+3]+7)];
+    if(ch.length&&ch.length<=24){const B=provBBox();rects=[];for(const q of ch){const o=q*4;if(B[o+2]<0)continue;const r=[Math.max(0,B[o]-LOOK.now.bw-1),Math.max(0,B[o+1]-LOOK.now.bw-1),Math.min(TW,B[o+2]+LOOK.now.bw+2),Math.min(TH,B[o+3]+LOOK.now.bw+2)];
         const hit=rects.find(z=>r[0]<z[2]&&r[2]>z[0]&&r[1]<z[3]&&r[3]>z[1]);if(hit){hit[0]=Math.min(hit[0],r[0]);hit[1]=Math.min(hit[1],r[1]);hit[2]=Math.max(hit[2],r[2]);hit[3]=Math.max(hit[3],r[3]);}else rects.push(r);}}}
   polKey=owners;POLOW=ow;SEGPC=null;PKV++;
   const c=pol||document.createElement('canvas');if(!pol){c.width=TW;c.height=TH;}pol=c;
@@ -8537,21 +8542,21 @@ function rebuildPol(force){
 function polPaint(rects,ow){PVER++;const c=pol,x=c.getContext('2d');
   const d=POLIM.data;
   const rgb=PROVS.map((p,i)=>{const o=ow[i],f=FAC[o];return p.pass===false?null:f&&f.kind!=='none'?hex2rgb(f.color):null;});
-  const alpha=PROVS.map((p,i)=>{const f=FAC[ow[i]];return p.pass===false?0:!f||f.kind==='none'?0:f.kind==='tribe'?48:92;});
+  const alpha=PROVS.map((p,i)=>{const f=FAC[ow[i]];return p.pass===false?0:!f||f.kind==='none'?0:f.kind==='tribe'?LOOK.now.tribe:LOOK.now.state;}),BD=LOOK.now.band,BW=LOOK.now.bw,MG=BW+3;
   const om={},oid=PROVS.map((p,i)=>p.pass===false?-1:(om[ow[i]]??(om[ow[i]]=Object.keys(om).length)));
   const D32=POLIM.d32||(POLIM.d32=new Uint32Array(d.buffer)),CT=new Uint32Array(PROVS.length*5),pk=(r,g,b,a)=>((a<<24)|(b<<16)|(g<<8)|r)>>>0;
-  PROVS.forEach((p,q)=>{for(let z=0;z<5;z++){const cc=rgb[q];CT[q*5+z]=p.pass===false?pk(10,14,12,120):!cc?0:!COASTV&&z===4&&alpha[q]>60?pk(245,245,240,225):pk(cc[0],cc[1],cc[2],z&&alpha[q]>60?Math.min(235,alpha[q]+40+z*25):alpha[q]);}});
+  PROVS.forEach((p,q)=>{for(let z=0;z<5;z++){const cc=rgb[q];CT[q*5+z]=p.pass===false?pk(10,14,12,120):!cc?0:!COASTV&&z===4&&alpha[q]>LOOK.now.tribe?pk(245,245,240,225):pk(cc[0],cc[1],cc[2],z?Math.min(235,alpha[q]+BD[z]):alpha[q]);}});
   for(const R of rects){
-    // 계산 범위는 쓰는 범위보다 4칸 넓게(띠가 가장자리에서 끊기지 않게)
-    const X0=Math.max(0,R[0]-4),Y0=Math.max(0,R[1]-4),X1=Math.min(TW,R[2]+4),Y1=Math.min(TH,R[3]+4),w=X1-X0,h=Y1-Y0;
+    // 계산 범위는 쓰는 범위보다 띠 폭+3칸 넓게(띠가 가장자리에서 끊기지 않게)
+    const X0=Math.max(0,R[0]-MG),Y0=Math.max(0,R[1]-MG),X1=Math.min(TW,R[2]+MG),Y1=Math.min(TH,R[3]+MG),w=X1-X0,h=Y1-Y0;
     const oi=new Int16Array(w*h).fill(-1),band=new Uint8Array(w*h);
-    for(let j=0;j<h;j++)for(let i=0;i<w;i++){const q=pid[(Y0+j)*TW+X0+i];if(q>=0)oi[j*w+i]=oid[q];}
-    for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=j*w+i,a=oi[k];if(a<0)continue;
-      if((i<w-1&&oi[k+1]>=0&&oi[k+1]!==a)||(j<h-1&&oi[k+w]>=0&&oi[k+w]!==a)){band[k]=3;if(i<w-1)band[k+1]=3;if(j<h-1)band[k+w]=3;}}
-    for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=j*w+i;if(oi[k]<0)continue;const gi=X0+i,gj=Y0+j,g=gj*TW+gi;
-      if((gi>0&&!land[g-1])||(gi<TW-1&&!land[g+1])||(gj>0&&!land[g-TW])||(gj<TH-1&&!land[g+TW]))band[k]=4;}
-    for(let it=2;it>=1;it--)for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){const k=j*w+i;if(!(band[k-1]|band[k+1]|band[k-w]|band[k+w])||band[k]||oi[k]<0)continue;
-      const n=Math.min(3,Math.max(band[k-1],band[k+1],band[k-w],band[k+w]));if(n===it+1&&(oi[k-1]===oi[k]||oi[k+1]===oi[k]))band[k]=it;}
+    for(let j=0,k=0;j<h;j++)for(let g=(Y0+j)*TW+X0,e=k+w;k<e;k++,g++){const q=pid[g];if(q>=0)oi[k]=oid[q];}
+    for(let j=0,k=0;j<h;j++){const dn=j<h-1;for(let e=k+w-1;k<=e;k++){const a=oi[k];if(a<0)continue;const r=k<e?oi[k+1]:a,b=dn?oi[k+w]:a;if(r>=0&&r!==a||b>=0&&b!==a){band[k]=3;if(k<e)band[k+1]=3;if(dn)band[k+w]=3;}}}
+    let S=[]; // S: 띠가 번져 나가기 시작할 국경 칸
+    for(let j=0,k=0;j<h;j++){const gj=Y0+j,up=gj>0,dn=gj<TH-1,mid=j>0&&j<h-1;for(let g=gj*TW+X0,i=0;i<w;i++,k++,g++){if(oi[k]<0)continue;const gi=X0+i;
+      if(gi>0&&!land[g-1]||gi<TW-1&&!land[g+1]||up&&!land[g-TW]||dn&&!land[g+TW])band[k]=4;else if(band[k]===3&&mid&&i>0&&i<w-1)S.push(k);}}
+    // 국경 띠: 국경 칸(3)에서 같은 나라 안쪽으로 한 칸씩 번진다. 바로 앞에서 번진 칸만 살펴 띠가 넓어도 가볍다
+    for(let it=1;it<=BW;it++){const v=Math.max(1,3-((it-1)*3/BW|0)),T=[];for(const k of S){const o=oi[k];for(let z=0;z<4;z++){const n=z===0?k-1:z===1?k+1:z===2?k-w:k+w;if(band[n]||oi[n]!==o||n<w||n>=w*h-w)continue;const c=n%w;if(c===0||c===w-1)continue;band[n]=v;T.push(n);}}S=T;}
     // [MAP4] 칸 하나를 네 바이트 한 번에 쓴다: 구역 색 × 띠 단계(0~4)를 미리 만들어 둔 표에서 고른다
     for(let gj=R[1];gj<R[3];gj++){let g=gj*TW+R[0],k=(gj-Y0)*w+(R[0]-X0);for(let gi=R[0];gi<R[2];gi++,g++,k++){const q=pid[g];D32[g]=q<0?0:CT[q*5+band[k]];}}
     x.putImageData(POLIM,0,0,R[0],R[1],R[2]-R[0],R[3]-R[1]);}
@@ -9442,7 +9447,7 @@ const THEME={
   lane:'rgba(170,205,230,.52)',laneFar:'rgba(170,205,230,.4)',laneEm:'rgba(200,230,250,.85)',laneOk:'rgba(150,225,255,.98)',laneNo:'rgba(255,150,130,.9)',laneBg:'rgba(6,16,24,.55)',linkSea:'rgba(170,205,230,.55)',linkLand:'rgba(235,225,200,.6)',boat:.8,
   seaTx:'#b9d6ea',seaTxHot:'#e4f3ff',seaTxBg:'rgba(6,16,24,.85)',seaRing:'rgba(200,225,240,.9)',
   hatch:.7,plan:.38,planDraft:.45,brief:.48,range:.62,planHl:'rgba(160,230,255,.95)',planHl2:'rgba(255,211,77,.9)',numRing:'#fff',way:'rgba(255,255,255,.8)',axis:'#ffd34d',region:'rgba(255,240,200,.55)',regTx:'#f3e6c4',regBg:'rgba(10,8,6,.8)',rain:[16,34,58,84]},
- ink:{id:'ink',city:'C',fac:{man:'#7fb3c9',namjung:'#96506a',georan:'#c09a3e',jiduu:'#7470b8',cheolbul:'#5b7fb0',guji:'#a8a03a'},halo:'rgba(250,244,228,.9)',
+ ink:{id:'ink',city:'C',fac:null/*[COLOR] 새 나라 색(COLFIX)이 이미 벌어져 있어 따로 두지 않는다. 필요하면 {id:'#색'}*/,halo:'rgba(250,244,228,.9)',
   atk:'#c4260f',atkDim:'rgba(196,38,15,.35)',atkFill:'rgba(196,38,15,.2)',move:'#0a6b62',join:'#3a7f22',hop2:'#1f62a8',sel:'#17120d',selHalo:'rgba(255,206,64,.95)',ring:'#221d18',box:'#1b7f40',boxFill:'rgba(27,127,64,.14)',multi:'#1b7f40',
   reach:'rgba(150,84,10,.85)',mask:[74,64,54,112],raid:'#c4260f',raidDim:'rgba(196,38,15,.5)',raidDeep:'rgba(196,38,15,.75)',
   lane:'rgba(44,92,112,.66)',laneFar:'rgba(44,92,112,.52)',laneEm:'rgba(16,74,104,.95)',laneOk:'rgba(8,84,128,1)',laneNo:'rgba(186,48,24,.95)',laneBg:'rgba(250,244,228,.85)',linkSea:'rgba(44,92,112,.6)',linkLand:'rgba(96,66,30,.7)',boat:.9,
@@ -9514,7 +9519,7 @@ function base(R){ctx.drawImage(terrain,...R);if(ART.sea==='off')return;
 // perf2: 바탕 층 이름표. 넘어가는 중(fade)이면 null
 function lk(){if(ART.sea==='off')return'off';const k=key(seNow(),ART.sea);if(k!==curK){if(ovK===k){swap();LFADE=1;}else{want(k,true);fade=0;}}else fade=0;return's'+curK;}
 const shown=()=>ART.sea==='off'?-1:curK?+curK[0]:-1;
-const polA=()=>shown()!==3?1:ART.sea==='B'?.76:.88; // 겨울엔 나라 색을 조금 엷게(눈이 비쳐 보이게)
+const polA=()=>shown()!==3?1:LOOK.now.snow[ART.sea==='B'?1:0]; // [COLOR] 겨울 나라 색 비침
 const RIV={A:['rgba(126,184,214,.88)','rgba(82,158,212,.92)','rgba(120,170,205,.85)','rgba(120,160,190,.82)'],B:['rgba(136,200,224,.95)','rgba(52,146,222,.98)','rgba(104,168,214,.92)','rgba(116,152,184,.9)']};
 const riv=()=>{const s=shown();return s<0?'rgba(120,170,205,.82)':RIV[ART.sea][s];};
 const snowAt=(gi,gj)=>F?F.snow[Math.min(F.h-1,gj>>1)*F.w+Math.min(F.w-1,gi>>1)]/255:-1;
@@ -9552,14 +9557,14 @@ function*groundG(se,c){yield*SEASON.fieldsG();const{w,h,el,sh,snow,no,fl,sd}=SEA
 let PT=null;function paper(){if(PT)return PT;PT=mk(256,256);const g=PT.getContext('2d');seed=77;g.lineCap='round';for(let i=0;i<520;i++){const x=rn()*256,y=rn()*256,a=rn()*6.28,l=6+rn()*22,lt=rn()>.45;g.strokeStyle=au()?(lt?'rgba(230,190,110,'+(.02+rn()*.05)+')':'rgba(0,0,0,'+(.05+rn()*.08)+')'):lt?'rgba(255,252,240,'+(.06+rn()*.1)+')':'rgba(110,88,52,'+(.03+rn()*.06)+')';g.lineWidth=.4+rn()*.8;for(const dx of[-256,0,256])for(const dy of[-256,0,256]){if(x+dx<-40||x+dx>296||y+dy<-40||y+dy>296)continue;g.beginPath();g.moveTo(x+dx,y+dy);g.quadraticCurveTo(x+dx+Math.cos(a)*l*.5+3,y+dy+Math.sin(a)*l*.5-3,x+dx+Math.cos(a)*l,y+dy+Math.sin(a)*l);g.stroke();}}return PT;}
 /* 나라 색 담채: 안쪽은 옅고 국경 쪽으로 물감이 고인다. 너무 밝은 나라 색은 한 톤 진하게 */
 const deep=c=>{const[r,g,b]=hex2rgb(c),l=(.3*r+.59*g+.11*b)/255,mn=Math.min(r,g,b),st=(Math.max(r,g,b)-mn)/255,k=l>.62?(st<.25?.6:.84):l>.5?.88:1,m=(r+g+b)/3,sat=1.2;return[r,g,b].map(v=>Math.max(0,Math.min(255,(m+(v-m)*sat)*k)));};
-const icol=o=>THEME.ink.fac[o]||FAC[o]&&FAC[o].color;
+const icol=o=>THEME.ink.fac&&THEME.ink.fac[o]||FAC[o]&&FAC[o].color;
 let PL=null,PO=null,PK='',WJ='';let WV=0;const ownK=()=>PROVS.map((p,i)=>gp(i).own||'');
-function*washG(own,R){yield*SEASON.fieldsG();const{w,h}=SEASON.fields();if(!PL)PL=mk(w,h);const x=PL.getContext('2d'),X0=Math.max(0,R[0]-20),Y0=Math.max(0,R[1]-20),X1=Math.min(w,R[2]+20),Y1=Math.min(h,R[3]+20),W2=X1-X0,H2=Y1-Y0,n=W2*H2,rw=R[2]-R[0],im=x.createImageData(rw,R[3]-R[1]),d=im.data;
+function*washG(own,R){yield*SEASON.fieldsG();const K=LOOK[au()?'gold':'ink'];const{w,h}=SEASON.fields();if(!PL)PL=mk(w,h);const x=PL.getContext('2d'),X0=Math.max(0,R[0]-20),Y0=Math.max(0,R[1]-20),X1=Math.min(w,R[2]+20),Y1=Math.min(h,R[3]+20),W2=X1-X0,H2=Y1-Y0,n=W2*H2,rw=R[2]-R[0],im=x.createImageData(rw,R[3]-R[1]),d=im.data;
   const ids={},oid=own.map(o=>ids[o]??(ids[o]=Object.keys(ids).length)),col=own.map((o,i)=>{const f=FAC[o];return PROVS[i].pass===false||!f||f.kind==='none'?null:deep(au()?FAC[o].color:icol(o));}),tr=own.map(o=>FAC[o]&&FAC[o].kind==='tribe'),pi=new Int16Array(n).fill(-1),oi=new Int16Array(n).fill(-1),ds=new Uint8Array(n).fill(20);
   for(let b=0;b<H2;b++){const r=Math.min(TH-1,(b+Y0)*2)*TW;for(let a=0;a<W2;a++){const q=pid[r+Math.min(TW-1,(a+X0)*2)],o=b*W2+a;pi[o]=q;if(q>=0)oi[o]=oid[q];}if((b&31)===31)yield;}
   let q=[];for(let b=1;b<H2-1;b++)for(let a=1;a<W2-1;a++){const o=b*W2+a,z=oi[o];if(z<0)continue;if(oi[o-1]!==z||oi[o+1]!==z||oi[o-W2]!==z||oi[o+W2]!==z){ds[o]=0;q.push(o);}}yield;
   for(let k=1;k<20;k++){const r=[];for(const o of q)for(const z of[o-1,o+1,o-W2,o+W2])if(z>=0&&z<n&&oi[z]===oi[o]&&ds[z]===20){ds[z]=k;r.push(z);}q=r;if(k%3===0)yield;}
-  for(let y=R[1];y<R[3];y++){for(let a=R[0];a<R[2];a++){const o=(y-Y0)*W2+a-X0,z=pi[o];if(z<0||!col[z])continue;const c=col[z],n2=vnoise(a*.09+20,y*.09),e=Math.max(0,ds[o]-3*n2),al=(tr[z]?.5:1)*(.25+.14*(n2-.5)+.36*Math.exp(-e/3.8)),p=((y-R[1])*rw+a-R[0])*4;d[p]=c[0];d[p+1]=c[1];d[p+2]=c[2];d[p+3]=255*Math.min(.78,al);}if((y&7)===7)yield;}
+  for(let y=R[1];y<R[3];y++){for(let a=R[0];a<R[2];a++){const o=(y-Y0)*W2+a-X0,z=pi[o];if(z<0||!col[z])continue;const c=col[z],n2=vnoise(a*.09+20,y*.09),e=Math.max(0,ds[o]-3*n2),al=(tr[z]?K.tribe:1)*(K.in+.14*(n2-.5)+K.edge*Math.exp(-e/K.dec)),p=((y-R[1])*rw+a-R[0])*4;d[p]=c[0];d[p+1]=c[1];d[p+2]=c[2];d[p+3]=255*Math.min(K.cap,al);}if((y&7)===7)yield;}
   x.putImageData(im,R[0],R[1]);WV++;return true;}
 // 주인이 바뀐 구역이 적으면 그 둘레만 다시 칠한다
 let WSK='',WSG=null;function washSync(){const q=G?G.turn+'|'+G._ov+'|'+G.scen+PK.length+'|'+WJ.length:'';if(G&&WSG===G&&q===WSK)return;WSG=G;WSK=q;const own=ownK(),sc=G?G.scen:'',k=own.join()+'|'+sc;if(k===PK||k===WJ)return;const w=Math.ceil(TW/2),h=Math.ceil(TH/2);let R=[0,0,w,h];
@@ -9592,10 +9597,10 @@ function swap(){const t=cur;cur=nxt;curS=nxtS;nxt=t;nxtS=-1;fade=0;clearTimeout(
 // 켤 준비: 바탕·담채가 다 되면 true
 function ready(){const se=seNow();if(curS<0){if(nxtS>=0)swap();else want(se,true);}washSync();return curS>=0&&!!PL&&!!PO;}
 let PAT=null;
-function base(R){const se=seNow();washSync();ctx.fillStyle=au()?'#0d0c0b':'#e9dfc8';ctx.fillRect(0,0,cw,ch);
+function base(R,mid){const K=LOOK[au()?'gold':'ink'],se=seNow();washSync();ctx.fillStyle=au()?'#0d0c0b':'#e9dfc8';ctx.fillRect(0,0,cw,ch);
   if(se!==curS){if(nxtS===se){if(!ART.fade||RM||specFast())swap();else if(!fade)fade=performance.now();}else{want(se,true);fade=0;}}else fade=0;
   let t=0;if(fade){t=(performance.now()-fade)/SEASON.FD;if(t>=1){swap();t=0;}}
-  ctx.imageSmoothingQuality='low';ctx.drawImage(cur,...R);if(fade){ctx.globalAlpha=t;ctx.drawImage(nxt,...R);kick();}ctx.globalAlpha=au()?.42:curS===3?.8:.92;ctx.drawImage(PL,...R);ctx.globalAlpha=1;ctx.imageSmoothingQuality=ZQ?'low':'high';}
+  ctx.imageSmoothingQuality='low';ctx.drawImage(cur,...R);if(fade){ctx.globalAlpha=t;ctx.drawImage(nxt,...R);kick();}ctx.globalAlpha=1;if(mid)mid();/*[COLOR] 비 젖은 색은 땅에만*/ctx.globalAlpha=curS===3?K.snow:K.all;ctx.drawImage(PL,...R);ctx.globalAlpha=1;ctx.imageSmoothingQuality=ZQ?'low':'high';}
 // perf2: 바탕 층 이름표. 계절이 넘어가는 중이면 null(바로 그리기)
 function lk(){const se=seNow();washSync();if(se!==curS){if(curS<0)return null;if(nxtS===se){swap();LFADE=1;}else{want(se,true);fade=0;}}else if(fade)fade=0;return'i'+curS+'|'+WV;}
 function paperOn(){ctx.save();const ox=((view.x%256)+256)%256-256,oy=((view.y%256)+256)%256-256;ctx.translate(ox,oy);ctx.fillStyle=PAT?PAT.p:(PAT={p:ctx.createPattern(paper(),'repeat')}).p;ctx.fillRect(0,0,cw-ox,ch-oy);ctx.restore();}
@@ -9618,8 +9623,8 @@ function artFlip(){REACH=null;CITYX.reset();try{WH.pat.clear();CARDC.clear();}ca
 // 바탕 층: drawBody 맨 앞에서 부른다. 돌려주는 값이 참이면 수묵(지금 지도의 해안선은 그리지 않음)
 function artTick(){artApply();CITYX.onTurn();}
 function artBase(){const R=[view.x,view.y,W*view.s,H*view.s];
-  if(inkP()){INK.base(R);WXU.wet(R);INK.paperOn();return true;}
-  SEASON.base(R);if(typeof reliefDetail==='function')reliefDetail(R);/*[RELIEF2]*/if(pol){ctx.globalAlpha=SEASON.polA();ctx.drawImage(pol,...R);ctx.globalAlpha=1;}WXU.wet(R);return false;}
+  if(inkP()){INK.base(R,()=>WXU.wet(R,LOOK.wet.under));WXU.wet(R,LOOK.wet.over);INK.paperOn();return true;}
+  SEASON.base(R);if(typeof reliefDetail==='function')reliefDetail(R);/*[RELIEF2]*/WXU.wet(R,LOOK.wet.under);/*[COLOR] 비 젖은 색은 땅 그림에 먼저, 나라 색은 그 위에*/if(pol){ctx.globalAlpha=SEASON.polA();ctx.drawImage(pol,...R);ctx.globalAlpha=1;}WXU.wet(R,LOOK.wet.over);return false;}
 
 /* ===== [ART] 날씨 화면: 비 온 땅의 젖은 빛, 비·눈 입자(따로 얹은 얇은 캔버스), 강 범람, 설정 화면 =====
    규칙(rules.js 끝)의 G.wx를 읽기만 한다. 입자는 지도를 다시 그리지 않고 #wxcv 한 장만 고쳐 그린다(초당 30번 이하) */
@@ -9636,7 +9641,7 @@ function*maskG(w,TM0){
   yield;let b=Float32Array.from(m);for(let t=0;t<3;t++){const c=new Float32Array(MW*MH);for(let j=1;j<MH-1;j++)for(let i=1;i<MW-1;i++){const o=j*MW+i;c[o]=(b[o]*2+b[o-1]+b[o+1]+b[o-MW]+b[o+MW])/6;}b=c;yield;}
   if(!mk2)mk2=document.createElement('canvas');mk2.width=MW;mk2.height=MH;const g=mk2.getContext('2d'),im=g.createImageData(MW,MH),d=im.data,C=TM0.rain;for(let o=0;o<b.length;o++){if(b[o]<2)continue;const n=.8+.4*vnoise((o%MW)*.12,(o/MW|0)*.12);d[o*4]=C[0];d[o*4+1]=C[1];d[o*4+2]=C[2];d[o*4+3]=Math.min(255,b[o]/255*C[3]*n);if(o%40000===0)yield;}g.putImageData(im,0,0);mask=m;}
 const wetAt=(gi,gj)=>mask?mask[Math.min(Math.ceil(TH/4)-1,gj>>2)*Math.ceil(TW/4)+Math.min(Math.ceil(TW/4)-1,gi>>2)]:0;
-function wet(R){maskSync();if(mask&&ART.wx){ctx.imageSmoothingQuality='low';ctx.drawImage(mk2,...R);ctx.imageSmoothingQuality=ZQ?'low':'high';}}
+function wet(R,a){maskSync();if(a>0&&mask&&ART.wx){ctx.imageSmoothingQuality='low';ctx.globalAlpha=a;ctx.drawImage(mk2,...R);ctx.globalAlpha=1;ctx.imageSmoothingQuality=ZQ?'low':'high';}}
 // perf2: 바탕 층 이름표(젖은 땅·넘친 강)
 function lk(){maskSync();const w=now();if(w&&!RUN)BAKE.add('r',runsG,()=>kick());return MK+(mask?'m':'')+(ART.wx?1:0)+'|'+(w&&RUN?w.flood.join():'');}
 /* ---- 강 범람: 강을 구역별 토막으로 나눠 두고, 넘친 구역 토막만 굵게 + 물빛 번짐 ---- */
