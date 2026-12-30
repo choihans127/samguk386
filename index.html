@@ -310,6 +310,9 @@ body.pc.spec #ft #sp-play{flex:none}
 .terms .tm small{display:block;color:var(--dim);font-size:10px}
 .terms .stp{display:flex;align-items:center;gap:4px}
 .terms .stp button{min-width:30px;min-height:28px;padding:0;border-radius:4px;background:rgba(38,48,43,var(--gb));border:1px solid var(--line);color:var(--text)}
+.bkt{display:inline-block;margin-left:5px;padding:1px 7px;border-radius:9px;background:#1f5138;color:#d2f8e0;font-size:10.5px;font-weight:700;line-height:1.5;white-space:nowrap;text-shadow:none}
+.terms .tm.back{border-color:#3a9a6c;background:rgba(18,40,29,var(--gk))}.terms .tm.back em{color:#a5efc4}
+.bkn{flex:none;margin-top:4px;padding:5px 8px;border-radius:5px;background:rgba(18,40,29,var(--gk));color:#d2f8e0;font-size:11px;line-height:1.4;word-break:keep-all}
 .terms .budget{display:flex;justify-content:space-between;font-size:11px;margin:5px 0 2px;color:var(--dim)}
 .terms .budget b{color:var(--text)}
 .terms .budget.over b{color:var(--bad)}
@@ -874,6 +877,7 @@ body.busy #mapwrap::after{content:'지도 준비 중…';position:absolute;left:
 #pconf .pcb{display:flex;align-items:center;gap:8px;flex:1;min-width:120px;font-size:11.5px;color:var(--dim)}#pconf .pch .pcb b{flex:none;font-family:inherit;color:#ffe08a;font-size:13px}#pconf .pcb .bar{flex:1;height:7px;border-radius:4px;background:#2b352f;overflow:hidden;margin:0}#pconf .pcb .bar i{display:block;height:100%;background:var(--gold)}
 #pconf .pcs{display:flex;align-items:center;gap:6px;flex:none}#pconf .pcs>span{flex:1;min-width:0;font-size:12px;line-height:1.3}#pconf .pcs small{display:block;font-size:11px;color:#d8c48c}#pconf .pcs small.bad{color:#ff9d8e}#pconf .pcn{flex:none;font-size:11px;color:var(--dim);line-height:1.35}
 #pconf .pcl{display:flex;flex-wrap:wrap;gap:5px;overflow-y:auto;flex:1 1 auto;min-height:40px;align-content:flex-start;padding:2px 0}#pconf .pcl button{flex:1 1 86px;max-width:170px;min-height:40px;line-height:1.15;padding:2px 5px}#pconf .pcl button small{display:block;font-weight:400;font-size:10.5px;color:var(--dim)}#pconf .pcl .own{border-color:#4f8a53;background:rgba(27,47,32,var(--gb))}#pconf .pcl .no{opacity:.5}#pconf .pcl .it{background:rgba(27,36,48,var(--gb))}#pconf .pcl button[aria-pressed=true]{outline:2px solid #fff}
+#pconf .pcl .back{border-color:#3a9a6c;background:rgba(18,40,29,var(--gk))}#pconf .pcl .back .bkt{display:inline-block;margin:1px 0 0;color:#d2f8e0;font-weight:700;font-size:10px}#pconf .bkn{margin:0;padding:3px 8px}@media (orientation:landscape){#pconf:has(.bkn){max-height:min(72%,304px)}} /* 안내 두 줄만큼 */
 #pconf .pcf{display:flex;gap:6px;flex:none}#pconf .pcf button{flex:1;min-height:34px}
 body.pcfon #gstrip,body.pcfon #gbar,body.pcfon #cband,body.pcfon #legend,body.pcfon #lgbtn,body.pcfon #news,body.pcfon #znext{display:none!important}
 @media (orientation:portrait){#pconf{left:0;right:0;bottom:0;width:auto!important;max-height:50%;height:50%;border-radius:12px 12px 0 0;padding:9px 10px 12px;gap:7px}#pconf .pcm{flex-wrap:nowrap}#pconf .pch{flex-wrap:wrap}#pconf .pch>b{flex:1 1 40%}#pconf .pcb{order:3;flex:1 0 100%}#pconf .pcl{flex:1}#pconf .pcl button{flex:1 1 28%;min-height:44px}#pconf button{min-height:40px}}
@@ -3089,8 +3093,8 @@ function termMenu0(w,l){const M=termMenu(w,l);return M?M.items.find(i=>i.k==='an
 // 고르는 순서 = 붙는 정도 × √가치. 붙는 정도 = (맞닿은 내 이웃 수 + share×그 비율) ÷ 국경에서의 칸 수. 뱃길로만 닿으면 sea, 수도가 있는 덩어리와 끊긴 내 땅에만 닿으면 ×isle(아주 작아 맨 나중. 0이면 아예 요구하지 않음), 황무지는 가치 ×waste
 const CEDE={share:3,sea:.5,isle:.01,waste:.2,back:1/*[BACK] 0이면 떨어진 점령지를 돌려주지 않는다*/};
 // w의 땅 ids에서 시작해 asked를 차례로 더한 경계. link(id)=이어진 모양 {n 맞닿은 내 이웃, all 뭍 이웃, d 국경에서 칸 수, main 본토와 이어짐} | null
-function cedeFront(w,ids,asked){const D={},M=new Set(),open=(a,b)=>!isWater(a,b)||laneOpen(w,laneOf(a,b)).ok;for(const id of ids)D[id]=0;
-  const c=capOf(w);if(c in D){const q=[c];M.add(c);for(let h=0;h<q.length;h++)for(const n of nbrId(q[h]))if(n in D&&!M.has(n)&&open(q[h],n)){M.add(n);q.push(n);}}else for(const id of ids)M.add(id);
+function cedeFront(w,ids,asked,cap){const D={},M=new Set(),open=(a,b)=>!isWater(a,b)||laneOpen(w,laneOf(a,b)).ok;for(const id of ids)D[id]=0;
+  const c=cap||capOf(w);if(c in D){const q=[c];M.add(c);for(let h=0;h<q.length;h++)for(const n of nbrId(q[h]))if(n in D&&!M.has(n)&&open(q[h],n)){M.add(n);q.push(n);}}else for(const id of ids)M.add(id);
   const F={M,has:id=>id in D,link(id){let n=0,all=0,d=99,main=false;for(const x of nbrId(id)){const wa=isWater(id,x),my=x in D&&open(id,x);if(!wa&&(my||pv(x).pass))all++;if(!my)continue;if(!wa)n++;d=Math.min(d,D[x]+1);if(M.has(x))main=true;}return d<99?{n,all,d,main}:null;},
     add(id){const k=F.link(id);D[id]=k?k.d:1;if(!k||k.main)M.add(id);}};
   for(const id of asked||[])F.add(id);return F;}
@@ -3100,10 +3104,20 @@ function cedeKeep(w,ids,provs){const F=cedeFront(w,ids),out=[];let left=provs.sl
 // [BACK] 강화할 때 떨어진 점령지 반환(2026-12-30 사용자 결정): 컴퓨터가 이번 전쟁에서 빼앗아 쥔 땅 가운데 수도가 든 덩어리와 육로·열린 뱃길로 이어지지 않는 구역은 그 전쟁의 상대에게 돌려준다. 넘겨받은 구역을 더한 뒤의 모양으로 본다.
 // 내(플레이어) 점령지는 그대로(내가 고른다), 구경 모드는 모두 컴퓨터. 속국화·멸망·사건이 넘긴 땅(p.held가 wf.t와 다르다)·제3자에게서 빼앗은 땅·전쟁 전부터 가진 땅·외적은 대상이 아니다
 // 이번 전쟁의 점령 = p.wf{f 옛 주인,t 빼앗은 턴,p 그 앞 기록}. 옛 저장에는 p가 없어, 그때는 제 본향(p.home)이면 되찾은 땅으로 보고 돌려주지 않는다
-function farHeld(w,l,t0,add){if(!CEDE.back||w===G.me&&!SPEC_ON()||isInvader(w)||isInvader(l)||!G.facs[l]||!G.facs[l].alive)return[];const c=G.provs.filter(p=>p.own===w&&p.wf&&p.wf.f===l&&p.wf.t>=t0&&p.held===p.wf.t&&!(p.wf.p===undefined&&p.home===w));if(!c.length)return[];
-  const M=cedeFront(w,ownedProvs(w).map(p=>p.id).concat(add||[])).M;return c.filter(p=>!M.has(p.id));}
+function farHeld(w,l,t0,add,ov){if(!CEDE.back||w===G.me&&!SPEC_ON()||isInvader(w)||isInvader(l)||!G.facs[l]||!G.facs[l].alive)return[];const c=G.provs.filter(p=>{const q=ov&&ov.m[p.id]||p,u=q.wf;return q.own===w&&u&&u.f===l&&u.t>=t0&&q.held===u.t&&!(u.p===undefined&&p.home===w);});if(!c.length)return[];
+  const M=cedeFront(w,(ov?ovProvs(ov,w):ownedProvs(w)).map(p=>p.id).concat(add||[]),null,ov&&ovCap(ov,w)).M;return c.filter(p=>!M.has(p.id));}
 // 먼저 a, 다음 b가 돌려준다. 돌려받은 땅 덕에 이어질 수 있어 바뀌는 것이 없을 때까지. -> [{p,from,to}]
-function peaceBack(a,b,t0){const R=[];for(let g=0;g<6;g++){let n=0;for(const[w,l]of[[a,b],[b,a]])for(const p of farHeld(w,l,t0)){pcGive(p,l,true);R.push({p,from:w,to:l});n++;}if(!n)break;}if(R.length){G.stat=G.stat||{};G.stat.backP=(G.stat.backP||0)+R.length;G.stat.backN=(G.stat.backN||0)+1;}return R;}
+function peaceBack(a,b,t0){const R=backList(a,b,t0);for(const x of R)pcGive(x.p,x.to,true);if(R.length){G.stat=G.stat||{};G.stat.backP=(G.stat.backP||0)+R.length;G.stat.backN=(G.stat.backN||0)+1;}return R;}
+// [BACKMARK] 돌려줄 땅의 차례 목록만 셈한다(판은 바꾸지 않는다). 실제 반환(peaceBack)과 조건 화면의 미리 보기(termBack·pcBack)가 함께 쓴다.
+// ov=아직 넘기지 않은 땅을 넘긴 것으로 치는 덮개 {m:{구역:{own,held,wf}}, cap:{나라:옮긴 도읍}}
+const ovNew=()=>({m:{},cap:{}}),ovOwn=(ov,p)=>(ov.m[p.id]||p).own,ovProvs=(ov,f)=>G.provs.filter(p=>ovOwn(ov,p)===f);
+function ovCap(ov,f){const c=ov.cap[f]||(G.facs[f]||{}).capital;if(c&&ovOwn(ov,pv(c))===f)return c;const o=ovProvs(ov,f).sort((a,b)=>(b.main?1:0)-(a.main?1:0)||b.pop-a.pop)[0];return o?o.id:null;} // capOf와 같은 차례
+// how: 0 넘겨줌(takeProv처럼 옛 주인이 도읍을 잃으면 옮긴다) · 1 전쟁 중 돌려줌 · 2 강화 뒤 돌려줌
+function ovGive(ov,p,to,how){const q=ov.m[p.id]||p,old=q.own;if(old===to)return;const hm=how&&p.home===to;ov.m[p.id]={own:to,held:hm?-99:G.turn,wf:how===1&&!hm?wfPrev(q.wf&&q.wf.t===q.held?q.wf:null,to):null};if(!how&&!EDGE[old]&&isState(old)){const c=ov.cap[old]||G.facs[old].capital;if(c&&ovOwn(ov,pv(c))!==old)ov.cap[old]=ovCap(ov,old);}}
+function backList(a,b,t0,ov){const R=[];ov=ov||ovNew();for(let g=0;g<6;g++){let n=0;for(const[w,l]of[[a,b],[b,a]])for(const p of farHeld(w,l,t0,null,ov)){ovGive(ov,p,l,2);R.push({p,from:w,to:l});n++;}if(!n)break;}return R;}
+// 두 나라 강화: w가 l에게 조건 T를 걸어 맺으면 w에게 저절로 돌아올 구역 {back:[구역], provs:[점수를 써야 하는 요구만], drop:[요구하지 않아도 돌아와 뺀 구역]}
+function termBack(w,l,T){const r=relOf(w,l),drop=[];let P=(T&&T.provs||[]).slice();if(!r||r.treaty!=='war'||T&&T.vassal)return{back:[],provs:P,drop};const t0=pcWarT(w,l),far=L=>{const ov=ovNew();for(const id of L)ovGive(ov,pv(id),w,0);return backList(l,w,t0,ov).filter(x=>x.to===w).map(x=>x.p.id);};
+  for(;;){const id=P.find(i=>{const u=pv(i).wf;return u&&u.f===w&&far(P.filter(x=>x!==i)).includes(i);});if(!id)break;P=P.filter(x=>x!==id);drop.push(id);}return{back:far(P),provs:P,drop};}
 // 강화하면 l이 w에게 저절로 돌려줄 땅
 const freeBack=(w,l)=>farHeld(l,w,pcWarT(w,l)).map(p=>p.id);
 function backBy(R){const o={};for(const x of R)(o[x.from+'|'+x.to]=o[x.from+'|'+x.to]||[]).push(x.p.name);return Object.entries(o).map(([k,v])=>{const[from,to]=k.split('|');return{from,to,provs:v};});}
@@ -6497,6 +6511,10 @@ function pcFinish(C){const L=C.L,X=G.facs[L],M=C.m.filter(x=>G.facs[x.id]&&G.fac
   // 제 몫보다 훨씬 적게 받은 나라의 불만
   const S=sumF(M,m=>sp[m.id]),top=M.slice().sort((a,b)=>sp[b.id]-sp[a.id]||(a.id<b.id?-1:1))[0];if(S>=20)for(const m of M)if(m!==top&&m.land&&m.sh>=.1&&sp[m.id]<m.sh*S*HOI.pc.poor){G._bw='강화 회의 불만';bump(m.id,top.id,HOI.pc.poorT);if(m.id===G.me||top.id===G.me)log(facName(m.id)+'이(가) 강화 회의의 몫에 불만을 품었다.');}
   checkAlive(L);G.stat=G.stat||{};G.stat.pconf=(G.stat.pconf||0)+1;if(G.pc===C)G.pc=null;const t=josa(X.name+' 전쟁의 강화 회의가 끝났다. '+parts.join(' / ')+(back.length?'. 요구하지 않은 '+back.length+'곳은 '+X.name+'에 돌아갔다':'')+'.'+backText(bk));log(t);fxp({type:'event',text:t,f:C.W});if(!G.news&&G.turnNews)hoiNews('peace',t,null,M.map(m=>m.id).concat(L));return t;}
+// [BACKMARK] 강화 회의: c가 여기서 요구를 마치고 남은 나라가 마저 고르면 c에게 저절로 돌아올 구역. 회의를 베껴 끝까지 돌려 보고 pcFinish와 같은 차례로 셈한다(판과 회의는 그대로)
+function pcBack(C,c){const L=C.L,has=u=>!!u&&(u.f===c||has(u.p));if(!C.m.some(x=>x.id===c&&x.land)||!G.provs.some(p=>has(p.wf)))return[];const D=JSON.parse(JSON.stringify(C));D.live=0;D.done[c]=1;pcRun(D);if(D.m.some(x=>D.dem[x.id].vassal))return[];
+  const M=D.m.filter(x=>G.facs[x.id]&&G.facs[x.id].alive),used={},ov=ovNew(),R=[];for(const m of M)for(const id of D.dem[m.id].provs)used[id]=m.id;const back=pcTaken(D).filter(p=>!used[p.id]);for(const id in used)ovGive(ov,pv(id),used[id],0);for(const p of back)ovGive(ov,p,L,1);
+  for(const m of M)if(m.land&&relOf(m.id,L)&&relOf(m.id,L).treaty==='war')R.push(...backList(L,m.id,pcWarT(m.id,L),ov));return R.filter(x=>x.to===c&&ovOwn(ov,x.p)===c).map(x=>x.p.id);}
 function pcStart(P){const C=pcNew(P),me=P.m.some(x=>x.id===G.me)&&!SPEC_ON();C.live=1;if(me&&G.pc)return'';if(me){G.pc=C;const t=josa(facName(P.L)+'이(가) 무릎을 꿇었다. 이긴 나라들이 강화 회의를 연다.');log(t);if(G.news)news('peace',t,null,P.m.map(x=>x.id).concat(P.L));}if(pcRun(C)==='end')return pcFinish(C)||'강화';return josa(facName(P.L)+'과(와)의 강화 회의가 열렸다.');}
 {const _co=conclude;conclude=function(a,b){const s=warScore(a,b);if(Math.abs(s)>=15){const W=s>=0?a:b,L=W===a?b:a,P=L!==G.me?pcCalc(W,L):null;if(P){if(P.m.some(x=>x.id===G.me)&&G.pc&&!SPEC_ON())return'';return pcStart(P);}}return _co(a,b);};
  // 플레이어가 진 쪽: 여러 나라가 함께 내거는 조건
@@ -6507,8 +6525,8 @@ function pcStart(P){const C=pcNew(P),me=P.m.some(x=>x.id===G.me)&&!SPEC_ON();C.l
      if(q.w===G.me&&!G.pc){const P=pcCalc(q.w,q.l);if(P){G.q.splice(i,1);return pcStart(P);}}}return _an(i,yes);};}
 // 화면용
 const pcMine=()=>!!(G&&G.pc&&G.me&&!G.pc.done[G.me]&&G.pc.m[G.pc.i]&&G.pc.m[G.pc.i].id===G.me);
-function pcView(){const C=G&&G.pc;if(!C)return null;const me=G.me,L=C.L,mm=C.m.find(x=>x.id===me);return{L,name:facName(L),total:C.total,round:C.round,mine:pcMine(),left:C.left[me]||0,bud:mm?mm.bud:0,sh:mm?Math.round(mm.sh*100):0,
-  m:C.m.map((x,i)=>({id:x.id,name:facName(x.id),sh:Math.round(x.sh*100),bud:x.bud,left:C.left[x.id],land:x.land,on:i===C.i,done:!!C.done[x.id],txt:pcTxt(C.dem[x.id]),provs:C.dem[x.id].provs.slice()})),provs:mm?pcProvs(C,me):[],items:mm?pcItems(C,me):[],log:C.log.slice(-6).map(z=>({name:facName(z.f),t:z.t,c:z.c}))};}
+function pcView(){const C=G&&G.pc;if(!C)return null;const me=G.me,L=C.L,mm=C.m.find(x=>x.id===me),bk=mm&&!SPEC_ON()?pcBack(C,me):[],BK=new Set(bk);return{back:bk,L,name:facName(L),total:C.total,round:C.round,mine:pcMine(),left:C.left[me]||0,bud:mm?mm.bud:0,sh:mm?Math.round(mm.sh*100):0,
+  m:C.m.map((x,i)=>({id:x.id,name:facName(x.id),sh:Math.round(x.sh*100),bud:x.bud,left:C.left[x.id],land:x.land,on:i===C.i,done:!!C.done[x.id],txt:pcTxt(C.dem[x.id]),provs:C.dem[x.id].provs.slice()})),provs:mm?pcProvs(C,me).map(p=>BK.has(p.id)?{...p,back:true,ok:false,cost:0,why:'강화하면 돌아옴'}:p):[],items:mm?pcItems(C,me):[],log:C.log.slice(-6).map(z=>({name:facName(z.f),t:z.t,c:z.c}))};}
 function pcStep(){const C=G.pc;pcNext(C);if(pcRun(C)==='end')return pcFinish(C);return'';}
 function pcAsk(k,id){if(!pcMine())return{ok:false,why:'지금은 우리 차례가 아니다'};const r=pcDemand(G.pc,G.me,k,id);if(!r.ok)return r;const t=pcStep();return{ok:true,why:'',t:r.t,end:!G.pc,txt:t};}
 function pcPass(){if(!pcMine())return{ok:false,why:'지금은 우리 차례가 아니다'};G.pc.done[G.me]=1;const t=pcStep();return{ok:true,why:'',end:!G.pc,txt:t};}
@@ -8158,7 +8176,7 @@ const $=id=>document.getElementById(id),esc=s=>String(s==null?'':s).replace(/[&<
 const FN={};const getF=n=>{if(!(n in FN)){try{FN[n]=new Function('return typeof '+n+'==="function"?'+n+':null')();}catch(e){FN[n]=null;}}return FN[n];};
 const has=n=>!!getF(n);
 /* perf2: 나라 요약 같은 읽기 함수는 판이 바뀌지 않았으면 다시 계산하지 않는다(탭 바꾸기·고르기). 읽기 목록(RO)에 없는 규칙 함수를 부르면 판이 바뀐 것으로 보고 비운다 */
-let RMEMO=null,RMV='',UIV=0;const RMK={factionInfo:1,campgList:1,foodFlow:1,provInfo:1},RO=new Set('askNeed foodReserve activeLines aidAskInfo aidInfo altInfo armyInfo armyOptions attrOf axisKinds baseIds battleOdds buildOptions campgList campgPreview canFree dateStr diploNote diploOptions dipRels sowInfo draftOptions draftPreview draftSeaNote draftTplPreview envoyInfo factionBrief factionInfo ferryInfo focusList foodFlow garInfo garOutInfo genFxText genList grpList grpNews grpPlanPreview grpRange intelOf laneList lateInfo monOptions monumentsOnMap navyOf navyOptions navySum needOf NEED_TURNS occInfo occMap openInfo openMap options ownedProvs pcCan pcView provInfo provScore questInfo rallyInfo rankNow reinfList relOf saveLabel saveObj saveVerWarn scenList scenNext seaAskInfo seaControl seaInfo seaLanesFor seaOf season termCost termMenu thInfo tplLabel tplPresets tradeBest tradeBoard truceLeft unitName upkeepPreview warEdges wars winP armyVisible'.split(' '));
+let RMEMO=null,RMV='',UIV=0;const RMK={factionInfo:1,campgList:1,foodFlow:1,provInfo:1},RO=new Set('askNeed foodReserve activeLines aidAskInfo aidInfo altInfo armyInfo armyOptions attrOf axisKinds baseIds battleOdds buildOptions campgList campgPreview canFree dateStr diploNote diploOptions dipRels sowInfo draftOptions draftPreview draftSeaNote draftTplPreview envoyInfo factionBrief factionInfo ferryInfo focusList foodFlow garInfo garOutInfo genFxText genList grpList grpNews grpPlanPreview grpRange intelOf laneList lateInfo monOptions monumentsOnMap navyOf navyOptions navySum needOf NEED_TURNS occInfo occMap openInfo openMap options ownedProvs pcCan pcView provInfo provScore questInfo rallyInfo rankNow reinfList relOf saveLabel saveObj saveVerWarn scenList scenNext seaAskInfo seaControl seaInfo seaLanesFor seaOf season termBack termCost termMenu thInfo tplLabel tplPresets tradeBest tradeBoard truceLeft unitName upkeepPreview warEdges wars winP armyVisible'.split(' '));
 function memoOpen(){if(!G||!G.armies){RMEMO=new Map();return;}let h=0;for(const a of G.armies){h=(h*31+(PIX[a.prov]|0)*7+tot(a)+(a.moved?3:0)+(a.siege?5:0)+(a.hold?11:0)+(a.sail?13:0))|0;}const F=G.facs[G.me]||{},k=[UIV,G.turn,G._ov,G._nv,G.seed0,G.me,G.armies.length,h,F.food,F.iron,(F.mods||[]).length,(G.log||[]).length,(G.log[0]||{}).t,(G.train||[]).length,(G.q||[]).length].join('|');if(k!==RMV||MEMG!==G){RMV=k;MEMG=G;MEMM=new Map();}RMEMO=MEMM;}
 let MEMG=null,MEMM=null;
 const call=(n,...a)=>{const f=getF(n);if(!f)return undefined;if(!RO.has(n))UIV++;try{if(RMEMO&&RMK[n]){const k=n+'|'+a.join();if(!RMEMO.has(k))RMEMO.set(k,f(...a));return RMEMO.get(k);}return f(...a);}catch(e){console.error(n,e);toast('오류: '+n,[],String(e&&e.message||e));return undefined;}};
@@ -10846,19 +10864,26 @@ function chipsRender(){nextBadge();try{stripRender();}catch(e){}try{gbarRender()
 cv.addEventListener('pointerdown',()=>{try{stackClose();}catch(e){}},{passive:true});
 // 강화 조건 고르기(외교 탭, 전쟁 중일 때)
 const PT={x:null,T:{provs:[]}};
+// [BACKMARK] 강화하면 저절로 돌아올 땅: 안내 한 줄과 눌렀을 때의 말
+const bkNames=(ids,n)=>{const L=ids.map(id=>String((pv(id)||{}).name||id).split('(')[0]);return L.length>n?L.slice(0,n).join('·')+' 등 '+L.length+'곳':L.join('·');};
+const bkNote=(ids,x,add)=>ids.length?'<div class="bkn">'+esc(JX(nameOf(x)+'이(가) 우리 땅 속에 쥐고 있는 '+bkNames(ids,8)+'은(는) '+nameOf(x)+' 본토와 떨어져 있어, 강화가 맺어지면 점수를 쓰지 않아도 돌아옵니다.'+(add||'')))+'</div>':'';
+const bkTip=id=>toast(bkNames([id],1)+' · 강화하면 돌아옴',[],'고르지 않아도 됩니다. 점수를 쓰지 않습니다.','info');
 function termsHtml(x){const M=call('termMenu',me(),x);if(!M)return'';if(PT.x!==x){PT.x=x;PT.T={provs:[]};}const T=PT.T,s=M.score;
   T.provs=(T.provs||[]).filter(id=>M.provs.some(p=>p.id===id&&p.ok));for(const i of M.items){if(T[i.k]&&(!i.ok||i.max!=null&&T[i.k]>i.max*i.unit))delete T[i.k];if(i.k==='annual'&&T.annual)T.annualAmt=i.amt;} // [AUDIT] 고른 뒤 못 고르게 된 조건은 뺀다
+  const B=call('termBack',me(),x,T)||{back:[],provs:T.provs},BK=new Set(B.back);T.provs=B.provs; // 저절로 돌아올 땅은 고른 데서 빼고 점수를 돌려준다
   const wz=((G.facs[x]||{}).weary||0)*.3,cost=call('termCost',me(),x,T,M);const okC=cost<1e9,over=!okC||cost>Math.max(0,s)+wz/*[AUDIT] 규칙과 같게*/,any=(T.provs||[]).length||Object.keys(T).some(k=>k!=='provs'&&k!=='annualAmt'&&T[k]);
   let h='<div class="lbl">전쟁 점수 · 강화 조건</div><div class="terms"><div class="sbar"><i style="left:'+(50+s/2)+'%"></i></div><div class="barlab"><span>불리 −100</span><span>점수 <b>'+sg(s)+'</b></span><span>+100 유리</span></div>';
   h+='<div class="ach"><span>성 함락 <b>'+M.ach.forts+'</b></span><span>구역 점령 <b>'+M.ach.occ+'</b></span><span>상대 수도 '+(M.ach.capT?'<b>함락</b>':M.ach.capB?'<b>포위</b>':'—')+'</span></div>';
-  if(s<20)h+='<div class="note">점수 20부터 조건을 걸 수 있습니다. 지금은 아무 조건 없는 강화만 됩니다.</div>';
+  if(s<20)h+='<div class="note">점수 20부터 조건을 걸 수 있습니다. 지금은 아무 조건 없는 강화만 됩니다.</div>'+bkNote(B.back,x);
   else{h+='<div class="budget'+(over?' over':'')+'"><span>쓴 점수 <b>'+(okC?cost:'—')+'</b> / '+s+'</span><span>남은 점수 <b>'+(okC?Math.max(0,s-cost):'—')+'</b></span></div>';
     const it=k=>M.items.find(i=>i.k===k),lock=i=>i.ok?'':'<small>잠김: '+esc(i.why)+'</small>';
     for(const k of['food','iron']){const i=it(k),v=T[k]||0;h+='<div class="tm"'+(i.ok&&i.max>0?'':' style="opacity:.45"')+'><span>'+esc(i.n)+'<small>'+(i.ok?i.unit+'당 '+i.cost+'점 · 최대 '+num(i.max*i.unit):'잠김: '+esc(i.why))+'</small></span>'+(i.ok&&i.max>0?'<div class="stp"><button data-tf="'+k+'" data-dv="-1" aria-label="줄이기">−</button><em>'+num(v)+'</em><button data-tf="'+k+'" data-dv="1" aria-label="늘리기">+</button></div>':'')+'</div>';}
     {const i=it('pop');h+='<div class="tm"'+(i.ok?'':' style="opacity:.45"')+'><span>'+esc(i.n)+'<small>'+(i.ok?'할양하는 구역을 뺀 나머지 구역 인구에서 데려옴 · 3% 10점, 6% 20점, 10% 32점':'잠김: '+esc(i.why))+'</small></span></div>';
       if(i.ok)h+='<div class="seg">'+[0,3,6,10].map(v=>'<button data-tp="'+v+'" aria-pressed="'+((T.pop||0)===v)+'">'+(v?v+'%':'없음')+'</button>').join('')+'</div>';}
     for(const k of['annual','marriage','hostage','oath','vassal']){const i=it(k);h+='<button class="tm" data-tt="'+k+'" aria-pressed="'+!!T[k]+'"'+(i.ok?'':' disabled')+'><span>'+esc(i.n)+lock(i)+'</span><em>'+i.cost+'점</em></button>';}
-    h+='<div class="lbl">땅 할양</div>'+M.provs.map(p=>'<button class="tm" data-tprov="'+esc(p.id)+'" aria-pressed="'+T.provs.includes(p.id)+'"'+(p.ok?'':' disabled')+'><span>'+esc(p.name)+(p.cap?' (수도)':'')+(p.ok?'':'<small>잠김: '+esc(p.why)+'</small>')+'</span><em>'+p.cost+'점</em></button>').join('');
+    const row=p=>'<button class="tm" data-tprov="'+esc(p.id)+'" aria-pressed="'+T.provs.includes(p.id)+'"'+(p.ok?'':' disabled')+'><span>'+esc(p.name)+(p.cap?' (수도)':'')+(p.ok?'':'<small>잠김: '+esc(p.why)+'</small>')+'</span><em>'+p.cost+'점</em></button>',PL=M.provs.filter(p=>!BK.has(p.id));
+    // 돌아올 땅이 있으면: 고를 수 있는 땅 → 돌아올 땅과 안내 → 잠긴 땅
+    h+='<div class="lbl">땅 할양</div>'+(B.back.length?PL.filter(p=>p.ok).map(row).join('')+B.back.map(id=>'<button class="tm back" data-tback="'+esc(id)+'"><span>'+esc(pv(id).name)+' <b class="bkt">강화하면 돌아옴</b></span><em>0점</em></button>').join('')+bkNote(B.back,x)+PL.filter(p=>!p.ok).map(row).join(''):PL.map(row).join(''));
     h+='<button class="act good" data-tsend="1"'+(over||!any?' disabled':'')+'>조건 제시<small>'+(over?(okC?'점수를 '+Math.ceil(cost-s)+' 넘었습니다':'고를 수 없는 조건이 있습니다'):any?'비용 '+cost+' / 점수 '+s+(cost>Math.max(0,s)?' · 점수를 넘지만 상대가 지쳐 받아들입니다':''):'조건을 골라 주세요')+'</small></button>';}
   return h+'</div>';}
 // 남은 준비 턴(규칙의 G.prepLeft, 없으면 PREP−turn)
@@ -10967,6 +10992,7 @@ const bodyClick=e=>{if(!G||G.over)return;const t=e.target.closest('button');if(!
   if(d.tf){const M=call('termMenu',me(),dipSel),i=M&&M.items.find(q=>q.k===d.tf);if(!i)return;const v=Math.max(0,Math.min(i.max*i.unit,(PT.T[d.tf]||0)+(+d.dv)*i.unit));if(v)PT.T[d.tf]=v;else delete PT.T[d.tf];refresh();return;}
   if(d.tp!=null){if(+d.tp)PT.T.pop=+d.tp;else delete PT.T.pop;refresh();return;}
   if(d.tt){if(PT.T[d.tt])delete PT.T[d.tt];else{PT.T[d.tt]=1;if(d.tt==='annual'){const M=call('termMenu',me(),dipSel);PT.T.annualAmt=M.items.find(q=>q.k==='annual').amt;}}refresh();return;}
+  if(d.tback){bkTip(d.tback);return;}
   if(d.tprov){const L=PT.T.provs,k=L.indexOf(d.tprov);if(k>=0)L.splice(k,1);else L.push(d.tprov);refresh();return;}
   if(d.tsend){guard('tsend',()=>{const T=JSON.parse(JSON.stringify(PT.T));PT.x=null;after(call('diplo',dipSel,'terms',{terms:T}));},'[data-tsend]');return;}
   if(d.d!=null){const o=(call('diploOptions',dipSel)||[])[+d.d];if(!o)return;if(!o.ok){toast(o.label||'할 수 없음',[],JX(o.why||''),'warn');return;}if(o.action==='trade')tdEd=false;const x=dipSel,go=()=>after(call('diplo',x,o.action,o.args));
@@ -11348,10 +11374,11 @@ function pcfRender(){let el=$('pconf');if(!el){el=document.createElement('div');
   const V=PCF.v=call('pcView');if(!V)return;const S=PCF.sel&&V.provs.find(p=>p.id===PCF.sel),pc=Math.round(100*V.left/Math.max(1,V.bud));
   let h='<div class="pch"><b>'+esc(V.name)+' 강화 회의</b><div class="pcb"><span>남은 점수 <b>'+V.left+'</b> / '+V.bud+'</span><div class="bar"><i style="width:'+pc+'%"></i></div></div><button data-pc="auto">자동으로 맡김</button></div>';
   h+='<div class="pcm">'+V.m.map(m=>'<div class="'+(m.on?'on ':'')+(m.done?'dn ':'')+(m.id===me()?'me':'')+'"><i style="background:'+esc(colOf(m.id))+'"></i><b>'+esc(m.name)+'</b><em>몫 '+m.sh+'%'+(m.land?'':' · 지원')+'</em><small>'+esc(m.txt||(m.done?'요구 없음':'—'))+'</small></div>').join('')+'</div>';
-  if(S)h+='<div class="pcs"><span><b>'+esc(S.name)+'</b> '+(S.cap?'수도 · ':'')+(S.by===me()?'우리가 점령':S.by?esc(JX(nameOf(S.by)+'이(가) 점령')):esc(V.name)+' 땅')+(S.claim?' · 연고지':'')+'<small class="'+(S.ok?'':'bad')+'">'+(S.ok?'비용 '+S.cost+'점':esc(JX(S.why)))+'</small></span><button class="hot" data-pc="prov"'+(S.ok&&V.mine?'':' disabled')+'>요구 · '+S.cost+'점</button><button data-pc="x" aria-label="고르기 취소">×</button></div>';
+  if(S&&S.back)h+='<div class="pcs"><span><b>'+esc(S.name)+'</b> <b class="bkt">강화하면 돌아옴</b><small>고르지 않아도 됩니다. 점수를 쓰지 않습니다.</small></span><button data-pc="x" aria-label="고르기 취소">×</button></div>';
+  else if(S)h+='<div class="pcs"><span><b>'+esc(S.name)+'</b> '+(S.cap?'수도 · ':'')+(S.by===me()?'우리가 점령':S.by?esc(JX(nameOf(S.by)+'이(가) 점령')):esc(V.name)+' 땅')+(S.claim?' · 연고지':'')+'<small class="'+(S.ok?'':'bad')+'">'+(S.ok?'비용 '+S.cost+'점':esc(JX(S.why)))+'</small></span><button class="hot" data-pc="prov"'+(S.ok&&V.mine?'':' disabled')+'>요구 · '+S.cost+'점</button><button data-pc="x" aria-label="고르기 취소">×</button></div>';
   else h+='<div class="pcn">'+(V.mine?'지도에서 구역을 누르거나 아래에서 하나를 고르세요. 요구하지 않은 점령지는 '+esc(V.name)+'에 돌아갑니다.':'다른 나라가 고르는 중입니다.')+'</div>';
-  const P=V.provs.slice().sort((a,b)=>b.ok-a.ok||(b.by===me())-(a.by===me())||a.cost-b.cost).filter(p=>p.ok||p.by===me()).slice(0,24),I=V.items.filter(i=>i.ok||!/함께 싸운/.test(i.why));
-  h+='<div class="pcl">'+P.map(p=>'<button data-pcp="'+esc(p.id)+'" aria-pressed="'+(PCF.sel===p.id)+'" class="'+(p.by===me()?'own':'')+(p.ok?'':' no')+'">'+esc(p.name.split('(')[0])+'<small>'+(p.by===me()?'점령 · ':'')+p.cost+'점</small></button>').join('')+I.map(i=>'<button class="it" data-pci="'+i.k+'"'+(i.ok&&V.mine?'':' disabled')+' title="'+esc(JX(i.why))+'">'+esc(i.n)+'<small>'+(i.ok?i.cost+'점':esc(JX(i.why)))+'</small></button>').join('')+'</div>';
+  const P=V.provs.slice().sort((a,b)=>b.ok-a.ok||(b.by===me())-(a.by===me())||a.cost-b.cost).filter(p=>!p.back&&(p.ok||p.by===me())).slice(0,24),BL=V.provs.filter(p=>p.back),I=V.items.filter(i=>i.ok||!/함께 싸운/.test(i.why));
+  h+='<div class="pcl">'+BL.map(p=>'<button data-pcp="'+esc(p.id)+'" aria-pressed="'+(PCF.sel===p.id)+'" class="back">'+esc(p.name.split('(')[0])+' · 0점<small class="bkt">강화하면 돌아옴</small></button>').join('')+P.map(p=>'<button data-pcp="'+esc(p.id)+'" aria-pressed="'+(PCF.sel===p.id)+'" class="'+(p.by===me()?'own':'')+(p.ok?'':' no')+'">'+esc(p.name.split('(')[0])+'<small>'+(p.by===me()?'점령 · ':'')+p.cost+'점</small></button>').join('')+I.map(i=>'<button class="it" data-pci="'+i.k+'"'+(i.ok&&V.mine?'':' disabled')+' title="'+esc(JX(i.why))+'">'+esc(i.n)+'<small>'+(i.ok?i.cost+'점':esc(JX(i.why)))+'</small></button>').join('')+'</div>'+bkNote(V.back||[],V.L,V.m.some(m=>m.id!==me()&&m.land&&!m.done)?' 다른 나라가 먼저 요구하면 달라집니다.':'');
   const cl=V.left===V.bud;h+='<div class="pcf"><button data-pc="pass"'+(V.mine?'':' disabled')+'>요구를 마친다</button>'+(cl&&V.m.length>1?'<button data-pc="leave">빠져서 계속 싸운다</button>':'')+'</div>';
   if(el.dataset.h!==h){const st=(el.querySelector('.pcl')||{}).scrollTop||0;el.innerHTML=h;el.dataset.h=h;const q=el.querySelector('.pcl');if(q)q.scrollTop=st;}
   const mw=$('mapwrap').getBoundingClientRect(),pt=matchMedia('(orientation:portrait)').matches;el.style.width=pt?'':Math.round(mw.width-12)+'px';}
@@ -11364,7 +11391,7 @@ function pcfSegs(V){if(V._sg&&V._sg.src===SEGP&&V._sg.n===SEGP.size)return V._sg
 function drawPcf(lod){const V=PCF.v;if(!V||!pcfOn())return;const Z=pcfSegs(V),S=PCF.sel?PIX[PCF.sel]:-1;if(Z.edge.length){strokeList(Z.edge,'rgba(10,14,12,.85)',5.5);strokeList(Z.edge,'#f2d27a',2.6);}
   for(const m of Z.dem){strokeList(m.ls,'#fff',6);strokeList(m.ls,m.col,3.4);}
   if(S>=0){strokeSegs((p,q)=>p===S||q===S,'#0b100e',7);strokeSegs((p,q)=>p===S||q===S,'#ffffff',3.2);}}
-function drawPcfTags(lod){const V=PCF.v;if(!V||!pcfOn()||lod<1)return;for(const p of V.provs)if(p.ok){const c=toS(midW(pv(p.id)));if(c[0]<0||c[0]>cw||c[1]<0||c[1]>ch)continue;chip(p.cost+'점',c[0],c[1]+16,p.by===me()?'rgba(48,96,52,.95)':'rgba(110,78,14,.95)');}}
+function drawPcfTags(lod){const V=PCF.v;if(!V||!pcfOn()||lod<1)return;for(const p of V.provs)if(p.ok||p.back){const c=toS(midW(pv(p.id)));if(c[0]<0||c[0]>cw||c[1]<0||c[1]>ch)continue;chip(p.back?'돌아옴':p.cost+'점',c[0],c[1]+16,p.back?'rgba(22,84,58,.96)':p.by===me()?'rgba(48,96,52,.95)':'rgba(110,78,14,.95)');}}
 /* --- 정복지 --- */
 let OCCV=false;const OCCF={key:'',cv:null};const OCCC={soft:[94,196,140],mid:[226,178,58],hard:[224,86,66]};
 function drawOcc(){if(!OCCV||!gOn()||!pid)return;const L=call('occMap')||[];if(!L.length)return;const key=G.turn+'|'+L.map(p=>p.id+p.k).join();if(OCCF.key!==key){OCCF.key=key;const lut=new Map();let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of L){const c=OCCC[p.k]||OCCC.mid;lut.set(PIX[p.id],(255<<24)|(c[2]<<16)|(c[1]<<8)|c[0]);const w=CEN[PIX[p.id]]||anchorW(pv(p.id)),X=w[0]/W*TW,Y=w[1]/H*TH;x0=Math.min(x0,X);x1=Math.max(x1,X);y0=Math.min(y0,Y);y1=Math.max(y1,Y);}
