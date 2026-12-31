@@ -1271,6 +1271,7 @@ body.glass #mapwrap:has(#chpop.on) #gstrip,body.glass #mapwrap:has(#chpop.on) #c
     <li>개마무사: 들판 돌파에 가장 세다. 갑기: 성을 지키며 잘 버틴다. 철기: 조금 약하지만 철과 유지비가 덜 든다.</li></ul>
   <h3>내정·방침·명장</h3><ul>
     <li>건물: 평시 1년에 1단계, 전쟁 상대와 맞닿은 구역은 2년에 1단계.</li>
+    <li>건물 효과: 방침·사건·명장으로 오르내리며(±25%까지) 농지·저수지·시장·철광·성벽의 단계당 효과가 그만큼 커지거나 작아진다. 창고·제철소와 공사 기간은 그대로다.</li>
     <li>방침: 나라별 나무에서 한 번에 하나. "기록: ○○○년"은 역사상 그 일이 있던 해(그 무렵 AI가 고른다). 조건(도읍·보유 구역·연도·선행 방침)이 모자라면 🔒. ⇄는 함께 못 가는 노선.</li>
     <li>병종 교체 방침(개마무사 양성·갑기 편성·판갑 보급·노 보급·기마궁술·철의 왕국): 마치면 그 계열 기본 병종이 특수 병종으로 바뀌고 이미 있는 병력도 바뀐다.</li>
     <li>신라 화랑도: 열세일 때 전투력↑·패주 손실↓(임전무퇴), 새 장수 능력 +1, 전용 병종 낭도(수 제한 정예, 패주 안 함). 가야 「철의 왕국」: 철기(가야는 철값 할인).</li>
@@ -1445,7 +1446,7 @@ let SPEC={gogu:['khv','개마무사'],yan:['khv','갑기'],namyeon:['khv','갑�
 const unitName=(f,u)=>u==='khv'&&SPEC[f]&&SPEC[f][0]==='khv'&&SPEC[f][1]?SPEC[f][1]:UNITS[u].n;
 // 개마무사: 병종 키는 갑기와 같은 khv이고, SPEC에서 이름이 '개마무사'인 나라의 khv만 이 수치를 쓴다(이름표처럼 지금 주인을 따른다). 옛 저장의 khv 병력도 그대로 맞는다
 const GAEMA={iron:24,turns:3,f:2.15,s:.5,h:.65,up:2.2};
-const isGaema=f=>{const q=SPEC[f];return!!q&&q[0]==='khv'&&q[1]==='개마무사';};
+const isGaema=f=>{const q=SPEC[f];return!!q&&q[0]==='khv'&&(q[1]==='개마무사'||f==='gogu'&&SC.id==='s208');}; // 208판 고구려는 이름은 '철기' 그대로, 수치는 개마무사
 // unitV(나라, 병종, 항목): 그 나라 그 병종의 수치. 항목은 f 야전·s 공성·h 수성·up 유지·iron 철·turns 훈련 턴
 const unitV=(f,u,k)=>u==='khv'&&isGaema(f)?GAEMA[k]:UNITS[u][k];
 const mounted=a=>UK.reduce((s,u)=>s+(UNITS[u].mount?(a[u]||0):0),0);
@@ -1467,6 +1468,11 @@ const B={
  smith:{n:'제철소',max:()=>3,ok:p=>has(p,'철')||isCap(p),why:'철 산지와 수도만',eff:'중장기병을 징집할 수 있는 범위: 1단계 이웃 구역까지, 2단계 2칸, 3단계 3칸',cost:500},
  wall:{n:'성벽 보강',max:()=>3,ok:p=>!!p.main,why:'성 있는 구역만',eff:'단계당 수비력 +15%',cost:400}};
 const BK=Object.keys(B);
+// [BFX] 건물 효과: 방침·사건·명장의 build 값 합계(나라별 ±25%까지)를 농지·저수지·시장·철광·성벽의 단계당 효과에 곱한다. 창고(턴 수)·제철소(범위)는 제외. 공사 기간은 일반 4턴·전선 8턴으로 고정
+const BFX_CAP=.25,bldE=f=>Math.max(-BFX_CAP,Math.min(BFX_CAP,modSum(f,'build')));
+const bldN=(v,f,d)=>'+'+String(+(v*(1+bldE(f))).toFixed(d==null?1:d)); // 표시용
+const bldEff=(k,f)=>k==='farm'?'단계당 식량 '+bldN(20,f)+'%':k==='res'?'단계당 식량 '+bldN(10,f)+'%, 인구 상한 '+bldN(15,f)+'%':k==='market'?'단계당 인구 증가율 '+bldN(.5,f,2)+'%p':k==='mine'?'단계당 철 '+bldN(25,f)+'%':k==='wall'?'단계당 수비력 '+bldN(15,f)+'%':B[k].eff;
+const bldInfo=f=>{const r=modSum(f,'build'),v=bldE(f);return{v,txt:Math.round(v*100)?pc(v)+(Math.abs(r)>BFX_CAP+1e-9?' (상한)':''):''};};
 let PRICE={yuyeon:12,xia:8,seochok:9,guji:8,nosun:14,bukwi:7,namyeon:9,dongjin:9,hujin:9,gogu:8,baekje:10,silla:10,yan:8,buyeo:12,dongbuyeo:12,geumgwan:5,daegaya:5,ara:6,sogaya:7,dara:5,bihwa:7,tamra:14,wa:14}; // 임시: 철 1의 식량 값
 const SIZE={s:{n:'소',f:20},m:{n:'중',f:40},l:{n:'대',f:80}},RES={food:'식량',iron:'철'};
 let SUBGEN={yuyeon:'막불',xia:'장군',seochok:'장군',guji:'장군',nosun:'도독',bukwi:'장군',namyeon:'장군',dongjin:'장군',hujin:'장군',gogu:'대모달',baekje:'장군',silla:'당주',yan:'장군',wa:'왜장'};
@@ -1584,7 +1590,7 @@ function lineOf(f){let r=null;for(const L of DEF_LINES){if(!L.forts.includes(f.i
 const lineBonus=f=>{const l=lineOf(f);return l&&l.on?l.L.bonus+natFx(f.own,'lineBonus'):0;};
 function activeLines(){if(!G||!G.forts||!G.forts.length)return[];return DEF_LINES.filter(lineReady).map(L=>{const fs=L.forts.map(ft).filter(Boolean),o=fs[0]&&fs[0].own;return{id:L.id,name:L.name,own:o,bonus:L.bonus,forts:L.forts,on:!!o&&fs.length===L.forts.length&&fs.every(x=>x.show&&x.own===o)};});}
 const wallOf=f=>{const p=pv(f.prov);return p.main===f.id&&p.own===f.own?p.b.wall:0;};
-const defP=f=>f.gar*(1+.15*wallOf(f)+lineBonus(f)+(f.subBonus||0)+(isLeague(f.own)&&leagueLand(pv(f.prov),f.own)?LEAGUE_DEF:0)+(pv(f.prov).main===f.id?monFx(f.own,'def',f.prov)/100+modSum(f.own,'def')+garDefAt(f):0))*(G.sasin?ssDefK(f):1)/*[SASIN]*/+sumF(inside(f),holdP);
+const defP=f=>f.gar*(1+(wallOf(f)?.15*wallOf(f)*(1+bldE(f.own)):0)+lineBonus(f)+(f.subBonus||0)+(isLeague(f.own)&&leagueLand(pv(f.prov),f.own)?LEAGUE_DEF:0)+(pv(f.prov).main===f.id?monFx(f.own,'def',f.prov)/100+modSum(f.own,'def')+garDefAt(f):0))*(G.sasin?ssDefK(f):1)/*[SASIN]*/+sumF(inside(f),holdP);
 const foesIn=(p,own)=>G.armies.filter(a=>a.prov===p.id&&!a.sail&&hostile(a.own,own));
 // 구역 하나에 성 하나(2026-12-25 정리). 부속성은 없다. 도성·큰 성은 예전 부속성 몫의 방어를 스스로 지닌다(자료의 sb: 수비력, xt: 버티는 턴)
 function mergeForts(){const D={};if(!SC.open)for(const d of FORTS)D[d.id]=d;for(const f of G.forts){const d=D[f.id]||{};delete f.sub;delete f.parent;delete f.subs;delete f.subNote;f.subBonus=d.sb||0;f.xturn=d.xt||0;}}
@@ -1867,18 +1873,18 @@ function mergeAllAt(prov){const L=G.armies.filter(a=>a.own===G.me&&a.prov===prov
 function mergeArmy(x,y){const a=armyById(x),b=armyById(y);if(!a||!b||a.own!==b.own||a.prov!==b.prov||a.siege!==b.siege)return'';if(!canMerge(a,b))return a.aid||b.aid?NOMERGE_AID:NOMERGE;const mv=!!(a.moved||b.moved);merge(a,b);b.moved=mv;cleanup();return a.n+'이(가) '+b.n+'에 합류했다.';}
 
 /* ---------- 내정 ---------- */
-function capEff(p){return Math.round(p.popCap*(1+.15*p.b.res+(rp(p)?.2:0)));}
+function capEff(p){return Math.round(p.popCap*(1+(p.b.res?.15*p.b.res*(1+bldE(p.own)):0)+(rp(p)?.2:0)));}
 const overCons=p=>p.ovH!=null&&G.turn<=p.ovH; // [AUDIT] 뽑는 순간 화면 한도를 넘긴 구역만, 다음 가을 수확까지(이제는 한도를 넘겨 뽑지 못하므로 옛 저장에서만 남는다)
 function harvestOf(p){return harvestBase(p)+(p.pass&&NOMAD[p.own]&&p.terrain==='초원'?NOMAD[p.own].herd*frOf(p):0);}
 function harvestBase(p){if(!p.pass||isTribe(p.own))return 0;const occ=occK(p);
-  return p.pop/100*(TF[p.terrain]||.5)*(1+.2*p.b.farm+.1*p.b.res+(rp(p)?.2:0)+modSum(p.own,'food'))*(overCons(p)?.7:1)*occ*(p.hmod||1)*wxHarv(p)/*[ART]*/*(G.sasin?ssHarv(p):1)/*[HUNT]*/*wMul(p.own)*(1+(monFx(p.own,'harvest',p.id)+monFx(p.own,'harvestAll'))/100);}
+  return p.pop/100*(TF[p.terrain]||.5)*(1+(p.b.farm||p.b.res?(.2*p.b.farm+.1*p.b.res)*(1+bldE(p.own)):0)+(rp(p)?.2:0)+modSum(p.own,'food'))*(overCons(p)?.7:1)*occ*(p.hmod||1)*wxHarv(p)/*[ART]*/*(G.sasin?ssHarv(p):1)/*[HUNT]*/*wMul(p.own)*(1+(monFx(p.own,'harvest',p.id)+monFx(p.own,'harvestAll'))/100);}
 // 철 교역(가야 연맹국): 가야 땅의 철 구역마다 한 해 식량 IRON_TRADE(광산 단계마다 +25%), 나라당 IRON_TRADE_CAP까지. 바닷길 상대(왜·백제)와 전쟁 중이면 절반
 const IRON_TRADE=300,IRON_TRADE_CAP=600;
 function ironTradeOf(f){if(!isLeague(f)||!G.facs[f]||!G.facs[f].alive)return{v:0,n:0,cut:false};let v=0,n=0;
-  for(const p of G.provs){if(p.own!==f||!has(p,'철')||!isLeague(p.home)||!p.pass)continue;n++;v+=IRON_TRADE*(1+.25*(p.b.mine||0));}
+  for(const p of G.provs){if(p.own!==f||!has(p,'철')||!isLeague(p.home)||!p.pass)continue;n++;v+=IRON_TRADE*(1+(p.b.mine?.25*p.b.mine*(1+bldE(f)):0));}
   v=Math.min(IRON_TRADE_CAP,v);const cut=v>0&&(hostile(f,'wa')||hostile(f,'baekje'));if(cut)v*=.5;return{v:Math.round(v),n,cut};}
 const ironTrade=f=>ironTradeOf(f).v;
-const ironOf=p=>has(p,'철')&&!isTribe(p.own)?10*(1+.25*p.b.mine)*occK(p,1):0;
+const ironOf=p=>has(p,'철')&&!isTribe(p.own)?10*(1+(p.b.mine?.25*p.b.mine*(1+bldE(p.own)):0))*occK(p,1):0;
 // 누진 유지비(사용자 결정: 병력 상한 대신 유지비를 크게). 적정 규모 = 통행 가능 구역 수 × 4,000(전쟁·원정 중 5,200).
 // 적정 규모까지는 기본 유지비, 그 2배까지의 초과분은 2배, 그 위는 4배(모두 임시값). 플레이어·AI 같은 규칙.
 const CAP_PER=4000,CAP_WAR=5200,UP_K2=2,UP_K4=4;
@@ -1952,7 +1958,7 @@ function foodReserve(f){return Math.round(upkeepOf(f)*(turnsToHarvest()+1));}
 // 다음 턴 식량이 모자랄지: 가을이면 수확이 먼저 들어온다
 function shortNext(f){const F=G.facs[f];if(!F)return false;if(season()===2)return false;return F.food<upkeepOf(f);}
 function doBuild(p,k){const r=buildCheck(p,k);if(r.no)return'';G.facs[p.own].food-=r.c;p.job={k,prog:0};const t=p.name+': '+B[k].n+' '+r.n+'단계 착공 (식량 −'+num(r.c)+').';if(p.own===G.me)log(t);return t;}
-function buildTick(){for(const p of G.provs){if(!p.job)continue;p.job.prog+=(front(p)?.5:1)*(1+modSum(p.own,'build'));
+function buildTick(){for(const p of G.provs){if(!p.job)continue;p.job.prog+=front(p)?.5:1;
   if(p.job.prog>=4){p.b[p.job.k]++;if(p.own===G.me)log(p.name+': '+B[p.job.k].n+' '+p.b[p.job.k]+'단계 완성.');p.job=null;}}}
 function draftBlock(f,p,u){
   if(!p.pass)return'통행할 수 없는 구역';
@@ -2814,7 +2820,7 @@ let endTurnGen=function*(){if(!G||G.over)return[];G.tl=[];G.news=[];leaveForeign
       if(f===G.me&&lost)log('식량이 모자라 유지비의 '+Math.round(unpaid*100)+'%를 내지 못했다. 병력 '+fmt(lost)+'이(가) 흩어졌다.');}}
   yield;spoilTick();for(const F of living())if(F.id!==G.me&&isState(F.id)&&F.kind!=='invader'&&!NOMAD[F.id])aiEconomy(F.id);yield;aiGarrisonAll();yield;buildTick();monTick();focusTick();yield;for(const F of living())if(F.id!==G.me&&isState(F.id)&&F.kind!=='invader')aiFocus(F.id);yield;genTick();for(const F of living()){const v=monFx(F.id,'food');if(v)F.food+=v;}
   if(winter){for(const p of G.provs){if(!p.pass||!p.pop)continue;const F=G.facs[p.own];
-      if(F&&F.short)p.pop-=Math.round(p.pop*.02*(1-.2*p.b.store));else{const c=capEff(p);p.pop=Math.min(Math.max(c,p.pop),p.pop+Math.round((p.pop*(.03+.005*p.b.market+modSum(p.own,'pop')-(G.leg&&p.own===G.me?legV('pop'):0))+Math.max(0,c-p.pop)*.04)*(G.leg&&p.own===G.me?1+legV('pop'):1)/*[LEG] 유산은 늘어나는 몫에 곱한다*/));}}
+      if(F&&F.short)p.pop-=Math.round(p.pop*.02*(1-.2*p.b.store));else{const c=capEff(p);p.pop=Math.min(Math.max(c,p.pop),p.pop+Math.round((p.pop*(.03+(p.b.market?.005*p.b.market*(1+bldE(p.own)):0)+modSum(p.own,'pop')-(G.leg&&p.own===G.me?legV('pop'):0))+Math.max(0,c-p.pop)*.04)*(G.leg&&p.own===G.me?1+legV('pop'):1)/*[LEG] 유산은 늘어나는 몫에 곱한다*/));}}
     for(const F of living()){if(F.id===G.me)log(F.short?'식량이 모자랐던 해라 인구가 줄었다.':'인구가 늘었다.');F.short=false;}}
   for(const F of Object.values(G.facs)){F.mods.forEach(m=>m.left--);F.mods=F.mods.filter(m=>{if(m.left>0)return true;if(F.id===G.me)log(m.n+' 효과가 끝났다.');return false;});if(F.goal&&F.goal.until<=G.turn)F.goal=null;}
   yield;cleanup();Object.keys(G.facs).forEach(checkAlive);
@@ -3391,7 +3397,7 @@ function rallyInfo(){if(!G||!G.rally)return null;const f=G.me,t=G.rally;const ms
 // reachable(armyId) -> [{prov, kind:'move'|'attack'}]
 function reachable(id){const a=armyById(id);if(!a)return[];const s=new Map();for(const o of options(a)){if(o.prov===a.prov)continue;const k=['move','retreat'].includes(o.type)?'move':'attack';if(!s.has(o.prov)||k==='attack')s.set(o.prov,k);}return[...s].map(([prov,kind])=>({prov,kind}));}
 // buildOptions(provId) -> [{key,name,level,max,cost,eff,ok,why,turns}]
-function buildOptions(id){const p=pv(id);return BK.map(k=>{const r=buildCheck(p,k);return{key:k,name:B[k].n,fit:!!B[k].ok(p),level:p.b[k],max:B[k].max(p),cost:r.c||B[k].cost*(p.b[k]+1),eff:B[k].eff,ok:!r.no,why:r.no||'',turns:Math.ceil(4/Math.max(.05,(front(p)?.5:1)*(1+modSum(p.own,'build')))-1e-9)/*[AUDIT] 건설 속도 반영*/,building:p.job&&p.job.k===k?p.job.prog:null};});}
+function buildOptions(id){const p=pv(id);return BK.map(k=>{const r=buildCheck(p,k);return{key:k,name:B[k].n,fit:!!B[k].ok(p),level:p.b[k],max:B[k].max(p),cost:r.c||B[k].cost*(p.b[k]+1),eff:bldEff(k,p.own),ok:!r.no,why:r.no||'',turns:front(p)?8:4,building:p.job&&p.job.k===k?p.job.prog:null};});}
 // build(provId,key) -> 문장 | ''
 function build(id,k){const p=pv(id);if(p.own!==G.me)return'';return josa(doBuild(p,k));}
 // draftOptions(provId) -> {pop,limit,cons,room,over,units:[{key,name,iron,turns,ok,why}],dests:[{id,name}]}
@@ -3532,7 +3538,7 @@ function factionInfo(id){if(!G.facs[id])return null;const F=G.facs[id],ps=ownedP
   return{id,name:F.name,color:F.color,kind:F.kind,alive:F.alive,king:F.king,capital:F.capital,capitalName:F.capital?pv(F.capital).name:'',provs:ps.length,pop:ps.reduce((s,p)=>s+p.pop,0),
     food:Math.round(F.food),iron:Math.round(F.iron),harvest:h,ironTurn:Math.round(ps.reduce((s,p)=>s+ironOf(p),0)*(1+modSum(id,'iron')))+(NOMAD[id]?NOMAD[id].iron:0)/*[AUDIT]*/,upkeep:upkeepOf(id),upkeepNext:(q=>upkeepParts(id,q.n,q.w,q.g).total)(trainAll(id,1))/*[AUDIT]*/,armyCap:armyCap(id),ratio:Math.round(upkeepParts(id).ratio*100)/100,training:trainOf(id),
     troops:sumF(G.armies.filter(a=>a.own===id),tot),gar:Math.round(G.forts.filter(x=>x.show&&x.own===id).reduce((s,x)=>s+x.gar,0)),power:Math.round(power(id)),
-    mods:F.mods.map(m=>({n:m.n,left:m.left,perm:!!m.stat||m.left>4000})),unlock:{...F.unlock},vassalOf:F.vassalOf,title,
+    bfx:bldInfo(id)/*[BFX]*/,mods:F.mods.map(m=>({n:m.n,left:m.left,perm:!!m.stat||m.left>4000})),unlock:{...F.unlock},vassalOf:F.vassalOf,title,
     rel:r?{t:r.t,treaty:r.treaty,trade:r.trade,war:r.war,stance:stance(id,G.me),cause:r.treaty!=='war'&&hasCause(G.me,id),truce:truceLeft(G.me,id)}:null,truceLeft:G.me&&G.me!==id?truceLeft(G.me,id):0,
     wars:wars(id),border:borders(G.me,id),weary:Math.round(F.weary||0),
     ae:{max:Math.round(living().reduce((m,c)=>Math.max(m,aeOf(c.id,id)),0)),top:living().filter(c=>c.id!==id&&aeOf(c.id,id)>=10).map(c=>({id:c.id,name:c.name,v:Math.round(aeOf(c.id,id))})).sort((a,b)=>b.v-a.v).slice(0,6),coal:coalAgainst(id)?{m:coalAgainst(id).m.map(c=>({id:c,name:facName(c)}))}:null,
@@ -3571,7 +3577,7 @@ function focusList(f){f=f||G.me;const T=fTree(f);if(!T)return null;const S=foSta
     fx:x.effects.map(e=>fxText(f,e)).filter(Boolean),note:(!S2OFF&&x.s2note)||x.note||'',src:x.src||'',v:!!x.v,left:S.cur===x.id?S.left:null,nextLocked:(()=>{const nx=T.fs.filter(y=>(y.pre||[]).includes(x.id));return nx.length>0&&nx.every(y=>focusWhy(f,y)==='excl');})()};});
   {const ord={};let i=0;const vis=id=>{if(id in ord)return;ord[id]=i++;for(const y of T.fs)if((y.pre||[])[0]===id)vis(y.id);};for(let b=0;b<T.br.length;b++)for(const x of T.fs)if(FB[f][x.id].br===b&&!(x.pre||[]).length)vis(x.id);for(const x of T.fs)vis(x.id);list.sort((a,b)=>a.br-b.br||ord[a.id]-ord[b.id]);}
   const c=S.cur&&T.fs.find(y=>y.id===S.cur);return{branches:T.br,cur:c?{id:c.id,name:c.name,left:S.left,turns:c.turns}:null,list,done:S.done.length,all:T.fs.length,cut:S.cut||0};}
-const FXN={food:'수확',pop:'인구 증가율',draft:'징집 한도',field:'야전력',build:'건설 속도',siege:'공성력',def:'성 수비력',upkeep:'유지비',supply:'보급 손실',iron:'철 수입',ae:'경계심 쌓이는 속도',weary:'피로도 쌓이는 속도',waRaid:'왜 침입 피해',navy:'수군 상한'};
+const FXN={food:'수확',pop:'인구 증가율',draft:'징집 한도',field:'야전력',build:'건물 효과',siege:'공성력',def:'성 수비력',upkeep:'유지비',supply:'보급 손실',iron:'철 수입',ae:'경계심 쌓이는 속도',weary:'피로도 쌓이는 속도',waRaid:'왜 침입 피해',navy:'수군 상한'};
 const pc=v=>(v>0?'+':'−')+Math.round(Math.abs(v)*100)+'%';
 function fxText(f,e){return josa(fxText0(f,e));}
 const pcK=(k,v)=>k==='pop'?(v>0?'+':'−')+(Math.round(Math.abs(v)*1000)/10)+'%p':pc(v);
@@ -3649,7 +3655,7 @@ function genList(f){f=f||G.me;return gensOf(f).map(({def:g,st})=>{const prog=g.u
   return{id:g.id,name:g.name,abil:g.abil,note:g.note,src:g.source,v:!!g.v,era:Math.abs((g.historicalYear||SC.eraMid)-SC.eraMid)>60,state:st.state,prog,fx:genFxText(g.effects),
     alt:hwaAlt(g),army:a?a.id:null,armyName:a?a.n:null,left:null,rank:a?a.gen.rank||0:st.rank||g.startRank||0,traits:a?a.gen.traits||[]:[]};});}
 const GFXN={field:'야전력',defField:'방어 야전력',underdogField:'열세 때 야전력',cavField:'기병 야전력',arcField:'궁 계열 야전력',pinfField:'방패 계열 야전력',coastField:'해안 야전력',hillField:'산지 야전력',siege:'공성력',
-  expeditionSupply:'원정 보급 손실',def:'성 수비력',garDef:'그 구역 성 수비력',fortSiegeTurns:'그 성 포위 기간',allField:'나라 전체 야전력',draft:'징집 한도',food:'수확',buildSpeed:'건설 속도',trustAll:'모든 나라 신뢰',allianceTrust:'동맹 신뢰',
+  expeditionSupply:'원정 보급 손실',def:'성 수비력',garDef:'그 구역 성 수비력',fortSiegeTurns:'그 성 포위 기간',allField:'나라 전체 야전력',draft:'징집 한도',food:'수확',buildSpeed:'건물 효과',trustAll:'모든 나라 신뢰',allianceTrust:'동맹 신뢰',
   enemySupplyLoss:'내 땅 적 보급 손실',lineBonus:'방어선 보너스',reconquerCore:'되찾은 옛 땅이 바로 보급 기지·징집 가능',claimSpeed:'영유권 땅 안정 기간',islandLanding:'바다 건너 공격 +20%',hostageRescue:'임명하면 볼모를 구해 옴',noRout:'패주하지 않음',retreatSafe:'패주·추격 손실 없음',siegeTurns:'포위 기간',supplyLoss:'보급 손실'};
 function genFxText(fx){return Object.entries(fx||{}).filter(([k])=>GFXN[k]).map(([k,v])=>GFXN[k]+(typeof v==='boolean'?'':k==='fortSiegeTurns'||k==='siegeTurns'?' '+(v>0?'+':'−')+Math.abs(v)+'턴':k==='trustAll'||k==='allianceTrust'?' '+(v>0?'+':'−')+Math.abs(v):k==='claimSpeed'?' −'+Math.round(v*100)+'%':' '+pc(v))).join(', ');}
 const NATFX=['allField','draft','food','buildSpeed','enemySupplyLoss','lineBonus','reconquerCore','claimSpeed','islandLanding','hostageRescue','allianceTrust'];
@@ -6175,10 +6181,12 @@ function campgRecall(id){const c=campById(id);if(!c)return{ok:false,why:'없는 
 /* ---------- 본토가 침공당하면: 수비군 → 가까운 전역 군단의 예비·뒤쪽 부대 ---------- */
 function campDefNeed(g){const f=G.me,P=grpRange(g.id).provs||[];let best=null,bv=0;for(const id of P){const p=pv(id),foe=foesIn(p,f),m=mainF(p),bes=m&&m.own===f&&besiegers(m).some(b=>hostile(f,b.own));if(!foe.length&&!bes)continue;const E=sumF(foe,fieldP),h=hops(id,q=>tOwned(f,q.id));let D=0;for(const a of grpArms(g))if((h[a.prov]??9)<=3)D+=fieldP(a);
     const v=(E*1.15-D)*(G.facs[f].capital===id?3:m?1.5:1);if(E*1.15>D&&v>bv){bv=v;best={prov:id,E,D,h};}}return best;}
+const cgInv=id=>{const f=G.me,m=mainF(pv(id));return foesIn(pv(id),f).map(a=>a.own).concat(m&&m.own===f?besiegers(m).map(a=>a.own):[]);}; // 그 구역에 쳐들어온 나라들
 {const _gn=grpNeedy;grpNeedy=function(g){if(!campDefG(g.id))return _gn(g);const N=campDefNeed(g);return N?N.prov:null;};}
 {const _gh=grpHelpStep;grpHelpStep=function(){_gh();if(!G||!G.camps||!G.camps.length||G.opt&&G.opt.grpHelp===false)return;const f=G.me;
   for(const c of G.camps){const d=c.def.grp&&grpById(c.def.grp);if(!d||c.paused)continue;const N=campDefNeed(d);if(!N)continue;let lack=N.E*1.2-N.D;const L=[],out=sumF(grpArms(d).filter(a=>a.helpG),tot),lim=.25*(out+sumF(c.grps,x=>{const g=grpById(x);return g?sumF(grpArms(g),tot):0;}));let sent=out;
-    for(const gid of c.grps){const g=grpById(gid);if(!g||g.id===d.id)continue;const A=grpArms(g),core=A.length;for(const a of A){const h=N.h[a.prov];if(a.siege||a.moved||a.sail||a.helpG||a.reinf||hasKing(a)||h==null||h>8||core<2)continue;L.push({g,a,h,r:g.asg&&g.asg[a.id]==='R'?0:1});}}
+    const INV=cgMulti(c.tgt)?new Set(cgInv(N.prov)):null; // [CAMPN2] 여러 나라 전역: 쳐들어온 바로 그 나라를 맡은 군단에서는 빼내지 않는다(제 전선이 무너져 더 빼앗기던 것)
+    for(const gid of c.grps){const g=grpById(gid);if(!g||g.id===d.id)continue;if(INV&&(g.order&&g.order.targets||[]).some(x=>INV.has(pv(x).own)))continue;const A=grpArms(g),core=A.length;for(const a of A){const h=N.h[a.prov];if(a.siege||a.moved||a.sail||a.helpG||a.reinf||hasKing(a)||h==null||h>8||core<2)continue;L.push({g,a,h,r:g.asg&&g.asg[a.id]==='R'?0:1});}}
     L.sort((x,y)=>x.r-y.r||x.h-y.h||tot(x.a)-tot(y.a)||(x.a.id<y.a.id?-1:1));const by={};for(const z of L){if(lack<=0)break;if(sent+tot(z.a)>lim)continue;sent+=tot(z.a);const t0=by[z.g.id]||(by[z.g.id]={n:0,T:sumF(grpArms(z.g),tot),nm:[]});if(z.r&&t0.n+tot(z.a)>t0.T*.34)continue;if(z.g.armies.length<2)continue;
       z.g.armies=z.g.armies.filter(x=>x!==z.a.id);if(z.g.asg)delete z.g.asg[z.a.id];d.armies.push(z.a.id);d.asg=d.asg||{};d.asg[z.a.id]='R';z.a.helpG={from:z.g.id,t:G.turn};t0.n+=tot(z.a);t0.nm.push(z.a.n);lack-=fieldP(z.a);}
     for(const k in by)if(by[k].nm.length)grpSay(grpById(k),josa(pv(N.prov).name+'을(를) 지키러 '+by[k].nm.slice(0,2).join('·')+(by[k].nm.length>2?' 등 '+by[k].nm.length+'부대':'')+'이(가) 돌아온다'),N.prov);}};}
@@ -6382,7 +6390,7 @@ function questNow(q,x){const f=G.me,T=(q.y||0)*4;switch(q.k){
   case'vassal':{const n=living().filter(F=>F.vassalOf===f).length;return{ok:n>=q.cnt,need:0,txt:n+'/'+q.cnt};}
   case'wave':{const n=(G.quests.beat||0)-(G.quests.beat0||0);return{ok:n>=q.cnt,need:0,txt:n+'/'+q.cnt};}
   case'alive':{return{ok:year()>q.y||year()===q.y&&season()===3,need:0,txt:year()+'/'+q.y+'년'};}}return{ok:false,need:0,txt:''};}
-function rwText(rw){const o=[];if(rw.food)o.push('식량 +'+fmt(rw.food));if(rw.iron)o.push('철 +'+fmt(rw.iron));if(rw.trust)o.push('모든 나라 신뢰 +'+rw.trust);if(rw.mod){const N={field:'야전력',def:'방어',pop:'인구 증가',food:'식량',build:'건설',draft:'징집'};o.push(Object.keys(rw.mod).map(k=>N[k]+' +'+(k==='pop'?(rw.mod[k]*100).toFixed(1):Math.round(rw.mod[k]*100))+'%').join('·')+' (10년)');}if(rw.focus)o.push('방침 '+rw.focus+'턴 단축(진행 중이 없으면 다음 방침)');return o.join(', ');}
+function rwText(rw){const o=[];if(rw.food)o.push('식량 +'+fmt(rw.food));if(rw.iron)o.push('철 +'+fmt(rw.iron));if(rw.trust)o.push('모든 나라 신뢰 +'+rw.trust);if(rw.mod){const N={field:'야전력',def:'방어',pop:'인구 증가',food:'식량',build:'건물 효과',draft:'징집'};o.push(Object.keys(rw.mod).map(k=>N[k]+' +'+(k==='pop'?(rw.mod[k]*100).toFixed(1):Math.round(rw.mod[k]*100))+'%').join('·')+' (10년)');}if(rw.focus)o.push('방침 '+rw.focus+'턴 단축(진행 중이 없으면 다음 방침)');return o.join(', ');}
 function questPay(q){const f=G.me,F=G.facs[f],rw=q.rw||{};if(rw.food)F.food+=rw.food;if(rw.iron)F.iron+=rw.iron;if(rw.trust)for(const c of living())if(c.id!==f&&relOf(f,c.id))bump(f,c.id,rw.trust);if(rw.mod)F.mods.push({n:'과업: '+q.n,food:0,pop:0,draft:0,field:0,build:0,left:40,...rw.mod});if(rw.focus&&F.fo){if(F.fo.cur)F.fo.left=Math.max(1,F.fo.left-rw.focus);else F.fo.cut=(F.fo.cut||0)+rw.focus;}/*[AUDIT] 진행 중 방침이 없으면 다음 방침에서*/}
 function questTick(){if(!G||!G.me||G.spec)return;if(typeof SPEC_ON==='function'&&SPEC_ON())return;const F=G.facs[G.me];if(!F||!F.alive)return;const era=lateEra()==='s676'&&G.free?(G.quests?G.quests.era:'s676'):lateEra();
   if(!G.quests||G.quests.era!==era||G.quests.me&&G.quests.me!==G.me)questNew(era);const Q=G.quests,D=questDefs(Q.era,G.me),own=new Set(ownedProvs(G.me).map(p=>p.id)),lost=(Q.own||[]).some(id=>!own.has(id));Q.own=[...own];if(prep())return;
@@ -10588,6 +10596,7 @@ function infoTab(){let h='';const M=me();
     if(F.armyCap)h+=row('적정 병력',fmt(F.armyCap)+(F.troops>F.armyCap?' (초과)':''));
     if(F.mods&&F.mods.length){const mm=new Map();for(const m of F.mods){const perm=m.perm!=null?!!m.perm:m.left>4000,k=m.n+(perm?'|p':'');const o=mm.get(k);if(o){o.c++;o.left=Math.max(o.left,m.left);}else mm.set(k,{n:m.n,left:m.left,perm,c:1});}
       h+=row('효과 중',[...mm.values()].map(m=>esc(m.n)+(m.c>1?' ×'+m.c:'')+' '+(m.perm?'(계속)':Math.ceil(m.left/4)+'년')).join(', '));}
+    if(F.bfx&&F.bfx.txt)h+=row('건물 효과',F.bfx.txt); // [BFX]
     if(F.wars&&F.wars.length)h+=row('전쟁 중',F.wars.map(x=>esc(nameOf(x))).join(', '));
     h+='<div class="lbl" style="display:flex;align-items:center;justify-content:space-between">추이<button class="mini" data-stv="1" aria-pressed="'+stOpen+'">'+(stOpen?'접기':'펼치기')+'</button></div>'+(stOpen?'<div id="stv-side" class="stv-wrap"></div>':'')+'<button class="act" data-chron="1">연대기 읽기<small>지금까지의 '+esc(nameOf(M))+' 역사를 본기 문체로 봅니다</small></button>';
     h+=lateCard()+questCard();
@@ -10772,6 +10781,7 @@ function domTab(){let h='<div class="seg"><button data-sub="build" aria-pressed=
   if(domSub==='focus')return h+focusHtml();
   if(domSub==='trade')return h+tradeHtml();
   if(domSub==='build'){
+    {const b=(call('factionInfo',me())||{}).bfx;if(b&&b.txt)h+='<div class="note">건물 효과 '+esc(b.txt)+' · 농지·저수지·시장·철광·성벽의 단계당 효과에 반영되어 있습니다.</div>';} // [BFX]
     if(domSel&&pv(domSel).own===me()){const d=PROVS[PIX[domSel]],I=call('provInfo',domSel),opts=call('buildOptions',domSel)||[];
       h+='<div class="seg"><button data-bv="prov" aria-pressed="true">구역별</button><button data-bv="bld" aria-pressed="false">건물별</button></div>';
       h+='<div class="mbar"><button data-back="dom">← 구역 목록</button></div><h2>'+esc(d.name)+'</h2><div class="sub">'+esc(d.terrain)+(d.traits&&d.traits.length?' · '+esc(d.traits.join(', ')):'')+'</div>'+provRows(I);
